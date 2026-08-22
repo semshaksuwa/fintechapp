@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sign Up | SUWA DATA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <h1 style="text-align: center;">Create Account</h1>
+      <form id="signupForm" class="auth-form">
+        <label>
+          Full Name:
+          <input type="text" id="signupFullName" placeholder="FullName:" />
+        </label>
+        <label>
+          Email:
+          <input type="email" id="signupEmail" placeholder="Email:" required />
+        </label>
+
+          <label>
+          Phone No:
+          <input type="phone" id="signupPassword"placeholder="Phone No:"
+          required minlength="6" />
+        </label>
+
+        <label>
+          Password:
+          <input type="password" id="signupPassword" placeholder="Password:"
+          required minlength="6" />
+        </label>
+
+
+          <label>
+          Address:
+          <input type="address" id="signupPassword" placeholder="Address:" minlength="6" />
+        </label>
+
+
+           <label>
+          Confirm Password:
+          <input type="password" id="signupPassword" placeholder="Confirm-Password:"
+          required minlength="6" />
+        </label>
+
+        <button type="submit" class="btn primary">Create account</button>
+      </form>
+      <p class="auth-note">
+        Already have an account? <a href="login.html">Log in</a>
+      </p>
+      <p id="signupMessage" class="auth-message"></p>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const signupForm = document.getElementById('signupForm');
+      const signupMessage = document.getElementById('signupMessage');
+
+      signupForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const name = document.getElementById('signupFullName').value.trim();
+        const email = document.getElementById('signupEmail').value.trim();
+        const password = document.getElementById('signupPassword').value;
+
+        if (!name || !email || !password) {
+          signupMessage.textContent = 'Please complete every field to create an account.';
+          return;
+        }
+
+        const result = window.signupUser(name, email, password);
+        if (result.success) {
+          window.location.href = 'index.html';
+          return;
+        }
+
+        signupMessage.textContent = result.message || 'Sign up failed. Please try again.';
+      });
+    });
+  </script>
+</body>
+</html>

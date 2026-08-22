@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Transactions | SUWA DATA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="transaction-page">
+    <div class="transaction-header">
+      <div>
+        <h1>Transaction History</h1>
+        <p>Recent credits and withdrawals are stored in your browser.</p>
+      </div>
+      <div class="transaction-actions">
+        <a class="btn secondary" href="index.html">Dashboard</a>
+        <button type="button" class="btn primary" onclick="logout()">Logout</button>
+      </div>
+    </div>
+
+    <div class="transaction-content">
+      <div class="transaction-panel">
+        <ul id="transactionHistory" class="transaction-history"></ul>
+        <p id="transactionHistoryEmpty" class="empty-message">No transactions yet. Add money or withdraw to create history.</p>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+  <script src="transaction.js"></script>
+</body>
+</html>

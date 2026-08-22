@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | SUWA DATA</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div class="auth-page">
+    <div class="auth-card">
+      <h1 style="text-align: center;">Log In</h1>
+      <form id="loginForm" class="auth-form">
+        <label>
+          Email or Name
+          <input type="text" id="loginIdentifier" required />
+        </label>
+        <label>
+          Password
+          <input type="password" id="loginPassword" required />
+        </label>
+        <button type="submit" class="btn primary">Login</button>
+      
+      </form>
+      
+      <p class="auth-note">
+        Don't have an account? <a href="signup.html">Create</a>
+      </p>
+
+      <p id="loginMessage" class="auth-message"></p>
+    </div>
+  </div>
+
+
+
+
+  <script type="module" src="app.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const loginForm = document.getElementById('loginForm');
+      const loginMessage = document.getElementById('loginMessage');
+
+      loginForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const identifier = document.getElementById('loginIdentifier').value.trim();
+        const password = document.getElementById('loginPassword').value;
+
+        if (!identifier || !password) {
+          loginMessage.textContent = 'Please enter both email/name and password.';
+          return;
+        }
+
+        const result = window.loginUser(identifier, password);
+        if (result.success) {
+          window.location.href = 'index.html';
+          return;
+        }
+
+        loginMessage.textContent = result.message || 'Login failed. Please try again.';
+      });
+    });
+  </script>
+</body>
+</html>

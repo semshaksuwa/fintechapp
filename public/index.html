@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SUWA DATA | Dashboard</title>
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
+</head>
+<body>
+  <div class="conatainer">
+    <!--header section-->
+    <div class="header">
+      <div class="logo">
+        <h1>SUWA DATA.</h1>
+      </div>
+      <nav class="navActions">
+    
+          <!--switchuserbutton-->
+        <a class="btn secondary" href="login.html">Switch User</a>
+
+      </nav>
+      <button class="navbtn" onclick="Notificati()">notify
+
+      </button>
+      <button class="navBtn" onclick="logout()">
+        <i class="fa-solid fa-right-from-bracket"></i>
+      </button>
+    </div>
+
+    <div class="content">
+      <div class="balance">
+        <div class="balance-card">
+          <div class="balance-header">
+            <div>
+              <p class="balance-label">Account Balance</p>
+              <h2 class="balance-value" id="amount">₦ 0.00</h2>
+            </div>
+            <div class="balance-chip">Suwa</div>
+          </div>
+
+          <div class="balance-details">
+            <p><span class="detail-label">User:</span> <strong id="accountName">Guest</strong></p>
+            <p><span class="detail-label">Account No:</span> <strong id="accountNo">1000000000</strong></p>
+          </div>
+
+          <div class="balance-actions">
+            <button class="btn primary" type="button" onclick="addMoney()">+ Add Money</button>
+            <button class="btn secondary" type="button" onclick="withdrawCash()">- Withdraw Cash</button>
+          </div>
+
+          <div class="balance-footer">
+            <a class="btn history-btn" href="transactions.html">View Transaction History</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="main">
+        <div class="card1">
+          <h3 style="color: rgb(166, 9, 9); text-align: center;">Get 10% Cash Back</h3>
+          <p>On data recharge, airtime recharge, and bill payments.</p>
+        </div>
+
+                <div class="card6">
+
+  <a href="airtime.html" title="Airtime">
+    <i class="fa-solid fa-mobile-screen-button"></i>
+  </a>
+
+  <a href="data.html" title="Data">
+    <i class="fa-solid fa-wifi"></i>
+  </a>
+
+  <a href="electricity.html" title="Electricity">
+    <i class="fa-solid fa-bolt"></i>
+  </a>
+
+</div>
+
+        <div class="card2">
+          <div class="card3">
+
+          </div>
+
+          <div class="card4">
+            <a href="#"><i class="fa-solid fa-football"></i></a>
+            <a href="#"><i class="fa-solid fa-dollar-sign"></i></a>
+            <a href="#"><i class="fa-solid fa-gamepad"></i></a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="app.js"></script>
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      if (typeof window.initializeDashboard === 'function') {
+        window.initializeDashboard();
+      }
+    });
+  </script>
+</body>
+</html>
