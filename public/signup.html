@@ -3,83 +3,484 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sign Up | SUWA DATA</title>
+
+  <title>Create Account | SUWA DATA</title>
+
   <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <div class="auth-page">
-    <div class="auth-card">
-      <h1 style="text-align: center;">Create Account</h1>
-      <form id="signupForm" class="auth-form">
-        <label>
-          Full Name:
-          <input type="text" id="signupFullName" placeholder="FullName:" />
-        </label>
-        <label>
-          Email:
-          <input type="email" id="signupEmail" placeholder="Email:" required />
-        </label>
 
-          <label>
-          Phone No:
-          <input type="phone" id="signupPassword"placeholder="Phone No:"
-          required minlength="6" />
-        </label>
+  <main class="auth-page">
 
-        <label>
-          Password:
-          <input type="password" id="signupPassword" placeholder="Password:"
-          required minlength="6" />
-        </label>
+    <section class="auth-card" aria-labelledby="signupTitle">
 
+      <h1 id="signupTitle">Create Account</h1>
 
-          <label>
-          Address:
-          <input type="address" id="signupPassword" placeholder="Address:" minlength="6" />
-        </label>
-
-
-           <label>
-          Confirm Password:
-          <input type="password" id="signupPassword" placeholder="Confirm-Password:"
-          required minlength="6" />
-        </label>
-
-        <button type="submit" class="btn primary">Create account</button>
-      </form>
-      <p class="auth-note">
-        Already have an account? <a href="login.html">Log in</a>
+      <p class="auth-subtitle">
+        Create your SUWA DATA account
       </p>
-      <p id="signupMessage" class="auth-message"></p>
-    </div>
-  </div>
 
-  <script type="module" src="app.js"></script>
-  <script>
-    window.addEventListener('DOMContentLoaded', () => {
-      const signupForm = document.getElementById('signupForm');
-      const signupMessage = document.getElementById('signupMessage');
+      <form id="signupForm" class="auth-form" novalidate>
 
-      signupForm.addEventListener('submit', (event) => {
-        event.preventDefault();
-        const name = document.getElementById('signupFullName').value.trim();
-        const email = document.getElementById('signupEmail').value.trim();
-        const password = document.getElementById('signupPassword').value;
+        <!-- Full Name -->
+        <div class="form-group">
+          <label for="signupFullName">
+            Full Name
+          </label>
 
-        if (!name || !email || !password) {
-          signupMessage.textContent = 'Please complete every field to create an account.';
-          return;
-        }
+          <input
+            type="text"
+            id="signupFullName"
+            name="fullName"
+            placeholder="Enter your full name"
+            autocomplete="name"
+            required
+            minlength="2"
+            maxlength="100"
+          >
+        </div>
 
-        const result = window.signupUser(name, email, password);
-        if (result.success) {
-          window.location.href = 'index.html';
-          return;
-        }
 
-        signupMessage.textContent = result.message || 'Sign up failed. Please try again.';
-      });
+        <!-- Email -->
+        <div class="form-group">
+          <label for="signupEmail">
+            Email Address
+          </label>
+
+          <input
+            type="email"
+            id="signupEmail"
+            name="email"
+            placeholder="Enter your email"
+            autocomplete="email"
+            required
+          >
+        </div>
+
+
+        <!-- Phone -->
+        <div class="form-group">
+          <label for="signupPhone">
+            Phone Number
+          </label>
+
+          <input
+            type="tel"
+            id="signupPhone"
+            name="phone"
+            placeholder="08012345678"
+            autocomplete="tel"
+            inputmode="tel"
+            required
+            minlength="7"
+            maxlength="20"
+          >
+        </div>
+
+
+        <!-- Address -->
+        <div class="form-group">
+          <label for="signupAddress">
+            Address
+          </label>
+
+          <input
+            type="text"
+            id="signupAddress"
+            name="address"
+            placeholder="Enter your address"
+            autocomplete="street-address"
+            maxlength="200"
+            required
+          >
+        </div>
+
+
+        <!-- Password -->
+        <div class="form-group">
+          <label for="signupPassword">
+            Password
+          </label>
+
+          <input
+            type="password"
+            id="signupPassword"
+            name="password"
+            placeholder="Create a strong password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+          >
+
+          <small>
+            Use at least 8 characters.
+          </small>
+        </div>
+
+
+        <!-- Confirm Password -->
+        <div class="form-group">
+          <label for="signupConfirmPassword">
+            Confirm Password
+          </label>
+
+          <input
+            type="password"
+            id="signupConfirmPassword"
+            name="confirmPassword"
+            placeholder="Re-enter your password"
+            autocomplete="new-password"
+            required
+            minlength="8"
+          >
+        </div>
+
+
+        <!-- Terms -->
+        <div class="form-group checkbox-group">
+
+          <label>
+            <input
+              type="checkbox"
+              id="signupTerms"
+              name="terms"
+              required
+            >
+
+            <span>
+              I agree to the SUWA DATA terms and conditions.
+            </span>
+          </label>
+
+        </div>
+
+
+        <!-- Message -->
+        <div
+          id="signupMessage"
+          class="auth-message"
+          role="alert"
+          aria-live="polite"
+        ></div>
+
+
+        <!-- Submit -->
+        <button
+          type="submit"
+          id="signupButton"
+          class="btn primary"
+        >
+          Create Account
+        </button>
+
+      </form>
+
+
+      <p class="auth-note">
+        Already have an account?
+        <a href="login.html">Log in</a>
+      </p>
+
+    </section>
+
+  </main>
+
+
+  <script type="module">
+import {
+  createUserWithEmailAndPassword,
+  updateProfile
+} from
+  "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
+
+import {
+  doc,
+  setDoc,
+  serverTimestamp
+} from
+  "https://www.gstatic.com/firebasejs/12.1.0/firebase-firestore.js";
+
+import {
+  auth,
+  db
+} from "./firebase.js";
+
+
+const signupForm =
+  document.getElementById("signupForm");
+
+const signupMessage =
+  document.getElementById("signupMessage");
+
+const signupButton =
+  document.getElementById("signupButton");
+
+
+function showMessage(message, type = "error") {
+
+  signupMessage.textContent = message;
+
+  signupMessage.className =
+    `auth-message ${type}`;
+
+}
+
+
+signupForm.addEventListener("submit", async (event) => {
+
+  event.preventDefault();
+
+
+  const fullName =
+    document.getElementById("signupFullName")
+      .value
+      .trim();
+
+  const email =
+    document.getElementById("signupEmail")
+      .value
+      .trim()
+      .toLowerCase();
+
+  const phone =
+    document.getElementById("signupPhone")
+      .value
+      .trim();
+
+  const address =
+    document.getElementById("signupAddress")
+      .value
+      .trim();
+
+  const password =
+    document.getElementById("signupPassword")
+      .value;
+
+  const confirmPassword =
+    document.getElementById("signupConfirmPassword")
+      .value;
+
+  const terms =
+    document.getElementById("signupTerms")
+      .checked;
+
+
+  if (
+    !fullName ||
+    !email ||
+    !phone ||
+    !address ||
+    !password ||
+    !confirmPassword
+  ) {
+
+    showMessage(
+      "Please complete all required fields."
+    );
+
+    return;
+
+  }
+
+
+  if (password.length < 8) {
+
+    showMessage(
+      "Password must contain at least 8 characters."
+    );
+
+    return;
+
+  }
+
+
+  if (password !== confirmPassword) {
+
+    showMessage(
+      "Passwords do not match."
+    );
+
+    return;
+
+  }
+
+
+  if (!terms) {
+
+    showMessage(
+      "Please accept the terms and conditions."
+    );
+
+    return;
+
+  }
+
+
+  signupButton.disabled = true;
+
+  signupButton.textContent =
+    "Creating Account...";
+
+
+  try {
+
+    /*
+     * Create Firebase Authentication account.
+     */
+
+    const userCredential =
+      await createUserWithEmailAndPassword(
+        auth,
+        email,
+        password
+      );
+
+
+    const user =
+      userCredential.user;
+
+
+    /*
+     * Store the user's display name
+     * in Firebase Authentication.
+     */
+
+    await updateProfile(user, {
+
+      displayName: fullName
+
     });
+
+
+    /*
+     * Generate an account number.
+     *
+     * This is only an identifier.
+     * Financial balances will NOT be
+     * trusted from the frontend.
+     */
+
+    const accountNumber =
+      "10" +
+      Date.now()
+        .toString()
+        .slice(-8);
+
+
+    /*
+     * Create user profile in Firestore.
+     */
+
+    await setDoc(
+      doc(db, "users", user.uid),
+      {
+
+        uid: user.uid,
+
+        fullName,
+
+        email,
+
+        phone,
+
+        address,
+
+        accountNumber,
+
+        role: "customer",
+
+        createdAt:
+          serverTimestamp()
+
+      }
+    );
+
+
+    /*
+     * Create wallet document.
+     */
+
+
+
+    showMessage(
+      "Account created successfully!",
+      "success"
+    );
+
+
+    setTimeout(() => {
+
+      window.location.href =
+        "index.html";
+
+    }, 1000);
+
+
+  } catch (error) {
+
+    console.error(
+      "Registration error:",
+      error
+    );
+
+
+    let message =
+      "Unable to create your account.";
+
+
+    switch (error.code) {
+
+      case "auth/email-already-in-use":
+
+        message =
+          "An account with this email already exists.";
+
+        break;
+
+
+      case "auth/invalid-email":
+
+        message =
+          "Please enter a valid email address.";
+
+        break;
+
+
+      case "auth/weak-password":
+
+        message =
+          "Your password is too weak.";
+
+        break;
+
+
+      case "auth/network-request-failed":
+
+        message =
+          "Network error. Check your internet connection.";
+
+        break;
+
+    }
+
+
+    showMessage(message);
+
+
+  } finally {
+
+    signupButton.disabled = false;
+
+    signupButton.textContent =
+      "Create Account";
+
+  }
+
+});
+
+
   </script>
+
 </body>
 </html>

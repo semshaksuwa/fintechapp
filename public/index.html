@@ -18,10 +18,11 @@
     
           <!--switchuserbutton-->
         <a class="btn secondary" href="login.html">Switch User</a>
-
+     
       </nav>
-      <button class="navbtn" onclick="Notificati()">notify
-
+      <button class="navBtn" onclick="toggleNotificationCenter()" title="Notifications" aria-label="Notifications">
+        <i class="fa-solid fa-bell"></i>
+        <span id="notification-badge" class="badge" aria-hidden="true" style="display:none">0</span>
       </button>
       <button class="navBtn" onclick="logout()">
         <i class="fa-solid fa-right-from-bracket"></i>
@@ -93,6 +94,18 @@
   </div>
 
   <script type="module" src="app.js"></script>
+  <!-- FCM Token panel -->
+  <div id="fcm-token-panel" style="position:fixed;right:16px;bottom:16px;background:#fff;border:1px solid #ddd;padding:12px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.08);display:none;min-width:280px;z-index:9999">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+      <strong>FCM Token</strong>
+      <button onclick="toggleTokenPanel()" class="btn secondary" style="padding:4px 8px">Close</button>
+    </div>
+    <div id="fcmTokenValue" style="word-break:break-all;background:#f6f6f6;padding:8px;border-radius:4px;font-size:12px;color:#333;max-height:140px;overflow:auto">No token</div>
+    <div style="margin-top:8px;display:flex;gap:8px">
+      <button id="copyFcmTokenBtn" class="btn primary" type="button" onclick="copyFcmToken()" disabled>Copy token</button>
+      <button class="btn" type="button" onclick="console.log(window._fcmToken)">Log token</button>
+    </div>
+  </div>
   <script>
     window.addEventListener('DOMContentLoaded', () => {
       if (typeof window.initializeDashboard === 'function') {

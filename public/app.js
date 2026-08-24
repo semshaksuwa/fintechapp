@@ -1,4 +1,5 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDpeyMB0qPIbpflqE-8qPIbpflqE-8qKhwxjR9mcujwAU",
@@ -10,6 +11,58 @@ const firebaseConfig = {
 };
 
 initializeApp(firebaseConfig);
+
+// --- Firebase Cloud Messaging (FCM) setup ---
+// Set your public VAPID key here (from Firebase Console -> Cloud Messaging -> Web Push certificates)
+const FCM_VAPID_KEY = 'BOSRm2Tinesi_ZWQs3p4-GNf41krhTxjjfqXhq6s10MAlZa3kRTV_wLT2g1QMluiDHQIC234dBEHoikgz2tG-rc';
+
+let messaging;
+try {
+  messaging = getMessaging();
+} catch (e) {
+  console.warn('FCM messaging not available in this environment', e);
+}
+
+async function initFCM() {
+  if (!messaging) return;
+  if (!('serviceWorker' in navigator)) return console.warn('No serviceWorker support');
+
+  try {
+    // register service worker at root
+    const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
+    console.log('Service worker registered for FCM', reg);
+
+    const permission = await Notification.requestPermission();
+    if (permission !== 'granted') {
+      console.warn('Notification permission not granted');
+      return;
+    }
+
+    if (!FCM_VAPID_KEY || FCM_VAPID_KEY.includes('<PUT_YOUR')) {
+      console.warn('FCM_VAPID_KEY is empty — add your VAPID key to app.js to enable push token retrieval');
+      return;
+    }
+
+    const registration = await navigator.serviceWorker.getRegistration();
+    const token = await getToken(messaging, { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration });
+    window._fcmToken = token;
+    try { if (typeof updateTokenUI === 'function') updateTokenUI(); } catch(e) { /* ignore */ }
+    console.log('FCM registration token:', token);
+    // Optionally send token to your server here
+  } catch (err) {
+    console.error('Failed to initialize FCM', err);
+  }
+}
+
+// handle messages when app in foreground
+if (messaging) {
+  onMessage(messaging, (payload) => {
+    console.log('FCM message received in foreground:', payload);
+    const text = (payload.notification && payload.notification.body) || payload.data?.message || 'New notification';
+    Notificati(text, 'info');
+    pushNotification(text, 'info');
+  });
+}
 
 const balanceElement = document.getElementById("amount");
 const accountNameElement = document.getElementById("accountName");
@@ -77,6 +130,161 @@ function saveUsers(users) {
 /* =========================================================
    ACCOUNT NUMBER
 ========================================================= */
+
+  // Provide a lightweight notification fallback used by index.html
+  // Notification storage keys
+  const NOTIF_KEY = `${STORAGE_KEY_PREFIX}notifications`;
+
+  function readStoredNotifications() {
+    try {
+      const raw = localStorage.getItem(NOTIF_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveStoredNotifications(list) {
+    localStorage.setItem(NOTIF_KEY, JSON.stringify(list));
+  }
+
+  function updateBadge() {
+    const badge = document.getElementById('notification-badge');
+    if (!badge) return;
+    const list = readStoredNotifications();
+    const unread = list.filter(n => !n.read).length;
+    if (unread > 0) {
+      badge.style.display = 'inline-block';
+      badge.textContent = unread > 99 ? '99+' : String(unread);
+    } else {
+      badge.style.display = 'none';
+    }
+  }
+
+  function pushNotification(message = 'No notifications', type = 'info') {
+    const list = readStoredNotifications();
+    const entry = {
+      id: Date.now() + Math.random().toString(36).slice(2,6),
+      message,
+      type,
+      time: new Date().toISOString(),
+      read: false
+    };
+    list.unshift(entry);
+    saveStoredNotifications(list);
+    updateBadge();
+    // show transient toast as before
+    showToast(entry);
+  }
+
+  function showToast(entry) {
+    let container = document.getElementById('notification-container');
+    if (!container) {
+      container = document.createElement('div');
+      container.id = 'notification-container';
+      document.body.appendChild(container);
+    }
+
+    const notification = document.createElement('div');
+    notification.className = `notification ${entry.type}`;
+
+    const icon = document.createElement('span');
+    icon.className = 'icon';
+    const iconMap = {
+      info: 'fa-solid fa-bell',
+      success: 'fa-solid fa-circle-check',
+      error: 'fa-solid fa-triangle-exclamation',
+      warn: 'fa-solid fa-exclamation'
+    };
+    const i = document.createElement('i');
+    i.className = iconMap[entry.type] || iconMap.info;
+    icon.appendChild(i);
+
+    const text = document.createElement('div');
+    text.className = 'message';
+    text.textContent = entry.message;
+
+    notification.appendChild(icon);
+    notification.appendChild(text);
+    container.appendChild(notification);
+    requestAnimationFrame(() => notification.classList.add('show'));
+    setTimeout(() => {
+      notification.classList.remove('show');
+      setTimeout(() => notification.remove(), 300);
+    }, 4000);
+  }
+
+  // Expose for usage: create a new notification
+  function Notificati(message = 'No notifications', type = 'info') {
+    pushNotification(message, type);
+  }
+
+  window.Notificati = Notificati;
+
+  // Notification center (dropdown)
+  function renderNotificationCenter() {
+    let panel = document.getElementById('notification-center');
+    if (!panel) {
+      panel = document.createElement('div');
+      panel.id = 'notification-center';
+      document.body.appendChild(panel);
+    }
+    const list = readStoredNotifications();
+    if (list.length === 0) {
+      panel.innerHTML = '<div class="nc-empty">No notifications</div>';
+      return;
+    }
+
+    panel.innerHTML = `
+      <div class="nc-header">Notifications <button id="nc-clear" class="btn secondary">Clear</button></div>
+      <ul class="nc-list">
+        ${list.map(n => `
+          <li class="nc-item ${n.read ? 'read' : 'unread'}">
+            <div class="nc-item-left"><i class="fa-solid fa-bell"></i></div>
+            <div class="nc-item-body">
+              <div class="nc-msg">${escapeHtml(n.message)}</div>
+              <div class="nc-time">${new Date(n.time).toLocaleString()}</div>
+            </div>
+          </li>
+        `).join('')}
+      </ul>
+    `;
+
+    const clearBtn = panel.querySelector('#nc-clear');
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        saveStoredNotifications([]);
+        renderNotificationCenter();
+        updateBadge();
+      });
+    }
+  }
+
+  function toggleNotificationCenter() {
+    let panel = document.getElementById('notification-center');
+    if (panel && panel.classList.contains('open')) {
+      panel.classList.remove('open');
+      return;
+    }
+    renderNotificationCenter();
+    panel = document.getElementById('notification-center');
+    panel.classList.add('open');
+    // mark all as read
+    const list = readStoredNotifications().map(n => ({...n, read:true}));
+    saveStoredNotifications(list);
+    updateBadge();
+  }
+
+  window.toggleNotificationCenter = toggleNotificationCenter;
+
+  function escapeHtml(str) {
+    return String(str)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
 
 function generateAccountNumber() {
   const base = 1000000000;
@@ -690,10 +898,80 @@ window.initializeDashboard =
 window.addEventListener(
   "DOMContentLoaded",
   () => {
-
     loadState();
 
     loadHistory();
 
+    // refresh notification badge from storage
+    try { updateBadge(); } catch (e) { /* ignore */ }
+
+    // initialize Firebase Cloud Messaging (register SW, request permission)
+    try { if (typeof initFCM === 'function') initFCM(); } catch (e) { console.warn('initFCM failed', e); }
+
   }
 );
+
+// ------------------------
+// FCM token UI helpers
+// ------------------------
+function updateTokenUI() {
+  const el = document.getElementById('fcmTokenValue');
+  const copyBtn = document.getElementById('copyFcmTokenBtn');
+  if (el) {
+    el.textContent = window._fcmToken || 'No token';
+  }
+  if (copyBtn) {
+    copyBtn.disabled = !window._fcmToken;
+  }
+}
+
+async function showFcmToken() {
+  // ensure service worker is registered and token is present
+  if (!('serviceWorker' in navigator)) {
+    alert('Service workers not supported in this browser.');
+    return;
+  }
+
+  if (!window._fcmToken && typeof messaging !== 'undefined' && messaging) {
+    try {
+      const registration = await navigator.serviceWorker.getRegistration();
+      const token = await getToken(messaging, { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration });
+      window._fcmToken = token;
+      console.log('FCM registration token:', token);
+    } catch (err) {
+      console.error('Unable to retrieve FCM token', err);
+      alert('Unable to retrieve FCM token: ' + (err && err.message ? err.message : err));
+    }
+  }
+
+  updateTokenUI();
+  const panel = document.getElementById('fcm-token-panel');
+  if (panel) panel.style.display = 'block';
+}
+
+function toggleTokenPanel(force) {
+  const panel = document.getElementById('fcm-token-panel');
+  if (!panel) return;
+  if (force === 'open') return (panel.style.display = 'block');
+  if (panel.style.display === 'block') panel.style.display = 'none';
+  else panel.style.display = 'block';
+}
+
+function copyFcmToken() {
+  const token = window._fcmToken;
+  if (!token) {
+    alert('No FCM token available to copy.');
+    return;
+  }
+
+  navigator.clipboard.writeText(token).then(() => {
+    try { showToast({ message: 'Token copied to clipboard', type: 'success' }); } catch (e) { alert('Token copied'); }
+  }, (err) => {
+    console.error('Copy failed', err);
+    alert('Copy failed');
+  });
+}
+
+window.showFcmToken = showFcmToken;
+window.copyFcmToken = copyFcmToken;
+window.toggleTokenPanel = toggleTokenPanel;
