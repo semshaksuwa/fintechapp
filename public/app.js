@@ -1,26 +1,20 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+import app, { firebaseConfig, auth } from "./firebase.js";
+import { signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/12.1.0/firebase-auth.js";
 import { getMessaging, getToken, onMessage } from "https://www.gstatic.com/firebasejs/9.23.0/firebase-messaging.js";
-
-const firebaseConfig = {
-  apiKey: "AIzaSyDpeyMB0qPIbpflqE-8qPIbpflqE-8qKhwxjR9mcujwAU",
-  authDomain: "suwadata-6d4f3.firebaseapp.com",
-  projectId: "suwadata-6d4f3",
-  storageBucket: "suwadata-6d4f3.firebasestorage.app",
-  messagingSenderId: "975964553666",
-  appId: "1:975964553666:web:c2c1e0897b645575ced65b"
-};
-
-initializeApp(firebaseConfig);
 
 // --- Firebase Cloud Messaging (FCM) setup ---
 // Set your public VAPID key here (from Firebase Console -> Cloud Messaging -> Web Push certificates)
 const FCM_VAPID_KEY = 'BOSRm2Tinesi_ZWQs3p4-GNf41krhTxjjfqXhq6s10MAlZa3kRTV_wLT2g1QMluiDHQIC234dBEHoikgz2tG-rc';
 
-let messaging;
-try {
-  messaging = getMessaging();
-} catch (e) {
-  console.warn('FCM messaging not available in this environment', e);
+let messaging = null;
+if (window.firebaseConfigInvalid) {
+  console.warn('Firebase config invalid — disabling FCM in app.js');
+} else {
+  try {
+    messaging = getMessaging(app);
+  } catch (e) {
+    console.warn('FCM messaging not available in this environment', e);
+  }
 }
 
 async function initFCM() {
@@ -31,6 +25,16 @@ async function initFCM() {
     // register service worker at root
     const reg = await navigator.serviceWorker.register('/firebase-messaging-sw.js');
     console.log('Service worker registered for FCM', reg);
+
+    // Pass Firebase config to the service worker so it can initialize
+    try {
+      const worker = reg.installing || reg.waiting || reg.active || navigator.serviceWorker.controller;
+      if (worker) {
+        worker.postMessage({ type: 'INIT_FIREBASE', config: firebaseConfig });
+      }
+    } catch (e) {
+      console.warn('Failed to post INIT_FIREBASE to SW', e);
+    }
 
     const permission = await Notification.requestPermission();
     if (permission !== 'granted') {
@@ -360,45 +364,59 @@ function requireLogin() {
    LOGIN
 ========================================================= */
 
-function loginUser(identifier, password) {
+async function loginUser(identifier, password) {
+  if (!identifier || !password) {
+    return { success: false, message: 'Please enter both email and password.' };
+  }
+
+  // Prefer Firebase Authentication when configured
+  if (!window.firebaseConfigInvalid && typeof auth !== 'undefined' && auth) {
+    // Require an email for Firebase auth (no username fallback)
+    const email = identifier.trim();
+    if (!email.includes('@')) {
+      return { success: false, message: 'Please sign in with your email address.' };
+    }
+
+    try {
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      const appUser = {
+        uid: user.uid,
+        email: user.email,
+        name: user.displayName || ''
+      };
+
+      saveCurrentUser(appUser);
+
+      return { success: true };
+    } catch (err) {
+      return { success: false, message: err.message || 'Authentication failed.' };
+    }
+  }
+
+  // Fallback: previous localStorage-based login (keeps compatibility when Firebase not configured)
   const users = getStoredUsers();
 
-  const normalizedIdentifier =
-    identifier.trim().toLowerCase();
+  const normalizedIdentifier = identifier.trim().toLowerCase();
 
   const user = users.find((entry) => {
-
-    const email =
-      String(entry.email || "").toLowerCase();
-
-    const name =
-      String(entry.name || "").toLowerCase();
-
-    return (
-      email === normalizedIdentifier ||
-      name === normalizedIdentifier
-    );
+    const email = String(entry.email || '').toLowerCase();
+    const name = String(entry.name || '').toLowerCase();
+    return email === normalizedIdentifier || name === normalizedIdentifier;
   });
 
   if (!user) {
-    return {
-      success: false,
-      message: "User not found. Please sign up first."
-    };
+    return { success: false, message: 'User not found. Please sign up first.' };
   }
 
   if (user.password !== password) {
-    return {
-      success: false,
-      message: "Incorrect password. Please try again."
-    };
+    return { success: false, message: 'Incorrect password. Please try again.' };
   }
 
   saveCurrentUser(user);
 
-  return {
-    success: true
-  };
+  return { success: true };
 }
 
 
@@ -406,43 +424,10 @@ function loginUser(identifier, password) {
    SIGN UP
 ========================================================= */
 
-function signupUser(name, email, password) {
-
-  const users = getStoredUsers();
-
-  const normalizedEmail =
-    email.trim().toLowerCase();
-
-  if (
-    users.some(
-      (entry) =>
-        String(entry.email).toLowerCase() ===
-        normalizedEmail
-    )
-  ) {
-    return {
-      success: false,
-      message:
-        "An account with that email already exists."
-    };
-  }
-
-  const newUser = {
-    name: name.trim(),
-    email: normalizedEmail,
-    password,
-    accountNo: generateAccountNumber()
-  };
-
-  users.push(newUser);
-
-  saveUsers(users);
-  saveCurrentUser(newUser);
-
-  return {
-    success: true
-  };
-}
+// NOTE: Signup is handled by `signup.html` via Firebase Authentication.
+// The previous localStorage-based signupUser helper was removed
+// to avoid storing secrets on the client. If you need a fallback
+// for offline development, reintroduce a controlled helper here.
 
 
 /* =========================================================
@@ -875,11 +860,7 @@ window.withdrawCash =
 window.logout =
   logout;
 
-window.loginUser =
-  loginUser;
-
-window.signupUser =
-  signupUser;
+window.loginUser = loginUser;
 
 window.requireLogin =
   requireLogin;

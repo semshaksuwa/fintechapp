@@ -328,21 +328,22 @@ body {
 
 }
 .main{
-  height: 200%;
-  width: 100%;
-  padding-left: 20%;
-  margin: 10px;
+  width: min(96%, 1100px);
+  margin: 20px auto;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
   align-items: center;
-  background-color:rgb(221, 220, 220);
+  gap: 16px;
+  background-color: transparent;
   color: black;
-  align-content: center;  
-
+}
 }
 /*card container's*/
 .card1{
   height: 15vh;
-  width: 85%;
-  margin: 10px;
+  width: 100%;
+  max-width: 100%;
   padding:15px;
   background-color: whitesmoke;
   color: black;
@@ -354,10 +355,9 @@ body {
 /*cards container*/
 
 .card2{
-  height: 100vh;
-  width: 86%;
+  height: auto;
+  width: 100%;
   padding: 10px;
-  margin: 10px;
   background-color: whitesmoke;
   color: black;
   border: none;
@@ -369,9 +369,9 @@ body {
   display: flex;
   justify-content: space-between;
   height: 12vh;
-  width: 86%;
+  width: 100%;
   padding: 15px;
-  margin: 25px;
+  margin: 25px 0;
   align-items: center;
   border: none;
   border-radius: 10px;
@@ -384,9 +384,9 @@ body {
   display: flex;
   justify-content: space-between;
   height: 12vh;
-  width: 86%;
+  width: 100%;
   padding:10px;
-  margin: 20px;
+  margin: 20px 0;
   align-items: center;
   border: none;
   border-radius: 10px;
@@ -413,10 +413,9 @@ body {
   display: flex;
   justify-content: space-between;
   gap: 10px;
-  height: vh;
-  width: 80%;
+  width: 100%;
   padding: 15px;
-  margin: 25px;
+  margin: 25px 0;
   align-items: center;
   border: none;
   border-radius: 10px;
@@ -694,4 +693,82 @@ select.service-input {
     grid-template-columns: 1fr;
   }
 
+}
+
+/* Responsive tweaks for tablets and small laptops */
+@media (max-width: 900px) {
+  .conatainer {
+    padding: 0 8px;
+  }
+
+  /* keep header on a single line and push actions to the right */
+  .header {
+    flex-wrap: nowrap;
+    height: auto;
+    padding: 12px;
+    gap: 8px;
+    align-items: center;
+  }
+
+  .header .logo { flex: 1 1 auto; }
+  .header .navBtn { margin-left: 8px; }
+
+  .logo h1 {
+    font-size: 20px;
+  }
+
+  .navActions {
+    order: 2;
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  .navBtn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .balance {
+    width: 95%;
+    margin: 12px auto;
+  }
+
+  .balance-card {
+    border-radius: 18px;
+  }
+
+  .balance-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .balance-value {
+    font-size: 1.8rem;
+  }
+
+  .balance-actions {
+    grid-template-columns: 1fr;
+  }
+
+  .main {
+    width: 95%;
+    padding: 12px;
+  }
+
+  .card1, .card2, .card3, .card4, .card6 {
+    margin: 12px 0;
+    width: 100%;
+  }
+}
+
+/* Responsive for small phones */
+@media (max-width: 420px) {
+  .logo h1 { font-size: 18px; }
+  .balance-value { font-size: 1.4rem; }
+  .balance-header { padding: 16px; }
+  .auth-card { width: 92%; padding: 20px; }
+  .card3, .card4 { height: auto; padding: 12px; }
+  .card6 { flex-wrap: wrap; gap: 12px; }
+  .btn { padding: 10px 14px; font-size: 0.95rem; }
 }

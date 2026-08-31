@@ -12,8 +12,8 @@
       <h1 style="text-align: center;">Log In</h1>
       <form id="loginForm" class="auth-form">
         <label>
-          Email or Name
-          <input type="text" id="loginIdentifier" required />
+          Email
+          <input type="email" id="loginIdentifier" required />
         </label>
         <label>
           Password
@@ -40,17 +40,17 @@
       const loginForm = document.getElementById('loginForm');
       const loginMessage = document.getElementById('loginMessage');
 
-      loginForm.addEventListener('submit', (event) => {
+      loginForm.addEventListener('submit', async (event) => {
         event.preventDefault();
         const identifier = document.getElementById('loginIdentifier').value.trim();
         const password = document.getElementById('loginPassword').value;
 
         if (!identifier || !password) {
-          loginMessage.textContent = 'Please enter both email/name and password.';
+          loginMessage.textContent = 'Please enter both email and password.';
           return;
         }
 
-        const result = window.loginUser(identifier, password);
+        const result = await window.loginUser(identifier, password);
         if (result.success) {
           window.location.href = 'index.html';
           return;

@@ -227,6 +227,17 @@ function showMessage(message, type = "error") {
 }
 
 
+// If Firebase config is invalid (set by public/firebase.js), show an actionable message.
+if (window.firebaseConfigInvalid) {
+  showMessage(
+    "Firebase is not configured. Update public/firebase.js with your project's config from the Firebase Console.",
+    "error"
+  );
+
+  signupButton.disabled = true;
+}
+
+
 signupForm.addEventListener("submit", async (event) => {
 
   event.preventDefault();
@@ -465,7 +476,10 @@ signupForm.addEventListener("submit", async (event) => {
     }
 
 
-    showMessage(message);
+    // Show a more detailed error in the UI to aid debugging.
+    showMessage(`${message} — ${error.code}: ${error.message}`);
+
+    // No local fallback: require Firebase signup to succeed.
 
 
   } finally {
