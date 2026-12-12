@@ -703,107 +703,343 @@ select.service-input {
 }
 
 
-/* MOBILE */
+/* =========================================================
+   RECHARGE AND BILL SERVICE ICONS
+   SmartCash-style circular category buttons.
+========================================================= */
+.recharge-services {
+  justify-content: space-around;
+  gap: 16px;
+  padding: 18px 12px;
+}
+
+.service-action {
+  min-width: 82px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: #303960;
+  text-decoration: none;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.service-icon {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #fff;
+  font-size: 22px;
+  box-shadow: 0 8px 18px rgba(31, 59, 179, 0.16);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.airtime-icon { background: linear-gradient(135deg, #155ee8, #1f3bb3); }
+.data-icon { background: linear-gradient(135deg, #10a7a1, #087a76); }
+.electricity-icon { background: linear-gradient(135deg, #f59e0b, #e67e22); }
+.education-icon { background: linear-gradient(135deg, #14b8a6, #0f766e); }
+.investment-icon,
+.investment-modal-icon {
+  background: linear-gradient(135deg, #22c55e, #15803d);
+}
+
+.service-action:hover .service-icon {
+  transform: translateY(-3px);
+  box-shadow: 0 12px 22px rgba(31, 59, 179, 0.24);
+}
+
+.service-action:active .service-icon { transform: scale(0.96); }
+
+.recharge-services {
+  flex-wrap: wrap;
+}
 
 @media (max-width: 600px) {
-
-  .quick-amounts {
-    grid-template-columns: repeat(3, 1fr);
+  .recharge-services {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px 8px;
   }
 
-  .balance-value {
-    font-size: 1.8rem;
-  }
-
-  .balance-actions {
-    grid-template-columns: 1fr;
-  }
-
-}
-
-/* Responsive tweaks for tablets and small laptops */
-@media (max-width: 900px) {
-  .conatainer {
-    padding: 0 8px;
-  }
-
-  /* keep header on a single line and push actions to the right */
-  .header {
-    flex-wrap: nowrap;
-    height: auto;
-    padding: 12px;
-    gap: 8px;
-    align-items: center;
-  }
-
-  .header .logo { flex: 1 1 auto; }
-  .header .navBtn { margin-left: 8px; }
-
-  .logo h1 {
-    font-size: 20px;
-  }
-
-  .navActions {
-    order: 2;
-    width: 100%;
-    justify-content: flex-end;
-  }
-
-  .navBtn {
-    width: 40px;
-    height: 40px;
-  }
-
-  .balance {
-    width: 95%;
-    margin: 12px auto;
-  }
-
-  .balance-card {
-    border-radius: 18px;
-  }
-
-  .balance-header {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 12px;
-  }
-
-  .balance-value {
-    font-size: 1.8rem;
-  }
-
-  .balance-actions {
-    grid-template-columns: 1fr;
-  }
-
-  .main {
-    width: 95%;
-    padding: 12px;
-  }
-
-  .card1, .card2, .card3, .card4, .card6 {
-    margin: 12px 0;
+  .service-action {
     width: 100%;
   }
 }
 
-/* Responsive for small phones */
-@media (max-width: 420px) {
-  .logo h1 { font-size: 18px; }
-  .balance-value { font-size: 1.4rem; }
-  .balance-header { padding: 16px; }
-  .auth-card { width: 92%; padding: 20px; }
-  .card3, .card4 { height: auto; padding: 12px; }
-  .card6 { flex-wrap: wrap; gap: 12px; }
-  .btn { padding: 10px 14px; font-size: 0.95rem; }
+@media (max-width: 480px) {
+  .recharge-services { padding: 14px 6px; }
+  .service-action { min-width: 72px; font-size: 12px; }
+  .service-icon { width: 54px; height: 54px; }
 }
 
 /* =========================================================
-   WALLET FUNDING MODAL
-   SmartCash-style account and transfer details panel.
+   WHOLE-APP MOBILE RESPONSIVENESS
 ========================================================= */
 
+html, body {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+img, video, canvas, iframe {
+  max-width: 100%;
+}
+
+button, input, select, textarea, a {
+  min-height: 44px;
+}
+
+@media (max-width: 900px) {
+  .conatainer,
+  .content,
+  .main,
+  .balance,
+  .transaction-content,
+  .auth-page {
+    width: 100%;
+  }
+
+  .header {
+    height: auto;
+    min-height: 64px;
+  }
+
+  .header .navProfile {
+    flex: 0 0 auto;
+  }
+
+  .content {
+    min-height: calc(100vh - 64px);
+  }
+
+  .main {
+    max-width: 680px;
+  }
+
+  .card1,
+  .card2,
+  .card3,
+  .card4,
+  .card5,
+  .card6 {
+    height: auto;
+  }
+
+  .card6.recharge-services {
+    flex-wrap: nowrap;
+  }
+
+  .transaction-page,
+  .transaction-panel {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .funding-modal {
+    align-items: flex-end;
+  }
+}
+
+@media (max-width: 600px) {
+  body {
+    font-size: 15px;
+  }
+
+  .header {
+    gap: 5px;
+    padding: 8px;
+  }
+
+  .logo h1 {
+    max-width: 150px;
+    font-size: 16px;
+  }
+
+  .header .navBtn {
+    width: 38px;
+    height: 38px;
+    min-height: 38px;
+    margin-left: 2px;
+  }
+
+  .navProfile {
+    min-height: 38px;
+    height: 38px;
+    padding: 3px;
+  }
+
+  .navProfileAvatar {
+    width: 32px;
+    height: 32px;
+    flex-basis: 32px;
+  }
+
+  .balance {
+    width: calc(100% - 24px);
+  }
+
+  .balance-details,
+  .balance-actions,
+  .balance-footer {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .detail-label {
+    width: 86px;
+  }
+
+  .main {
+    width: calc(100% - 24px);
+  }
+
+  .card1 {
+    min-height: 115px;
+  }
+
+  .card6.recharge-services {
+    justify-content: space-between;
+  }
+
+  .service-action {
+    min-width: 64px;
+  }
+
+  .transaction-page {
+    padding: 12px;
+  }
+
+  .transaction-header {
+    align-items: flex-start;
+  }
+
+  .transaction-panel {
+    padding: 16px;
+  }
+
+  .history-top,
+  .history-details {
+    flex-direction: column;
+  }
+
+  .auth-card {
+    border-radius: 20px;
+  }
+
+  .funding-modal-card {
+    max-height: 88vh;
+  }
+
+  .funding-account-row strong {
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 360px) {
+  .logo h1 {
+    max-width: 110px;
+    font-size: 14px;
+  }
+
+  .header .navBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .navProfileAvatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .recharge-services {
+    gap: 4px;
+  }
+
+  .service-action {
+    min-width: 58px;
+  }
+
+  .service-icon {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+/*compact style for more services section*/
+.more-services {
+  justify-content: center;
+  gap: 28px;
+  height: auto;
+  min-height: 104px;
+}
+
+.more-services .service-action {
+  min-width: 88px;
+  border: none;
+  background: transparent;
+}
+
+.betting-icon { background: linear-gradient(135deg, #7c3aed, #5b21b6); }
+.paytv-icon { background: linear-gradient(135deg, #ef4444, #b91c1c); }
+
+/* =========================================================
+   NAVBAR PROFILE ICON
+   Clear circular avatar shown before Logout.
+========================================================= */
+.navProfile {
+  display: inline-grid;
+  width: 48px;
+  height: 48px;
+  flex: 0 0 48px;
+  place-items: center;
+  padding: 4px;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  text-decoration: none;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
+  cursor: pointer;
+}
+
+.navProfileAvatar {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+  min-height: 38px;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0a1a8a;
+  font-size: 17px;
+  font-weight: 900;
+  line-height: 1;
+  text-align: center;
+}
+
+.navProfileAvatar img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+}
+
+.navProfile:hover {
+  background: rgba(255, 255, 255, 0.28);
+  border-color: #ffffff;
+}
+
+/* =========================================================
+   HIDDEN MODALS
+   Closed modals must never render text at the bottom of the page.
+========================================================= */
 .funding-modal {
   display: none;
   position: fixed;
@@ -815,7 +1051,9 @@ select.service-input {
   background: rgba(5, 18, 72, 0.58);
 }
 
-.funding-modal.open { display: flex; }
+.funding-modal.open {
+  display: flex;
+}
 
 .funding-modal-card {
   position: relative;
@@ -860,47 +1098,22 @@ select.service-input {
   letter-spacing: 1.2px;
 }
 
-.funding-modal-card h2 { margin: 4px 0 8px; color: #111b4a; }
-.funding-description { margin: 0 auto 18px; max-width: 340px; color: #747b96; line-height: 1.45; }
-
-.funding-account {
-  display: grid;
-  gap: 6px;
-  margin-bottom: 18px;
-  padding: 16px;
-  border: 1px solid #e4e8f7;
-  border-radius: 14px;
-  background: #f8f9ff;
-  text-align: left;
+.funding-modal-card h2 {
+  margin: 4px 0 8px;
+  color: #111b4a;
 }
 
-.funding-account > span {
-  margin-top: 6px;
-  color: #858ba3;
+.funding-description {
+  margin: 0 auto 18px;
+  max-width: 340px;
+  color: #747b96;
+  line-height: 1.45;
+}
+
+.funding-note {
+  margin: 12px 0 0;
+  color: #9499ac;
   font-size: 12px;
-}
-
-.funding-account strong { color: #17235f; }
-
-.funding-account-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.funding-account-row strong {
-  font-size: 24px;
-  letter-spacing: 1px;
-}
-
-#copyFundingAccount {
-  border: none;
-  border-radius: 8px;
-  padding: 8px 10px;
-  background: #1f3bb3;
-  color: #fff;
-  cursor: pointer;
 }
 
 .funding-label {
@@ -914,16 +1127,12 @@ select.service-input {
 
 .funding-input {
   width: 100%;
+  min-height: 44px;
   padding: 13px 14px;
   border: 1px solid #dce1f1;
   border-radius: 10px;
   outline: none;
   font-size: 16px;
-}
-
-.funding-input:focus {
-  border-color: #1f3bb3;
-  box-shadow: 0 0 0 3px rgba(31, 59, 179, 0.1);
 }
 
 .funding-confirm {
@@ -937,62 +1146,4 @@ select.service-input {
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
-}
-
-.funding-confirm:hover { background: #0f2e96; }
-.funding-note { margin: 12px 0 0; color: #9499ac; font-size: 12px; }
-
-/* =========================================================
-   NAVBAR USER PROFILE
-   Profile is a compact avatar/name control before Logout.
-========================================================= */
-.navProfile {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  margin-left: 8px;
-  padding: 5px 10px 5px 5px;
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffffff;
-  text-decoration: none;
-}
-
-.navProfileAvatar {
-  width: 38px;
-  height: 38px;
-  overflow: hidden;
-  display: grid;
-  flex: 0 0 38px;
-  place-items: center;
-  border: 2px solid rgba(255, 255, 255, 0.75);
-  border-radius: 50%;
-  background: #ffffff;
-  color: #0a1a8a;
-  font-size: 15px;
-  font-weight: 800;
-}
-
-.navProfileAvatar img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-
-.navProfileName {
-  max-width: 120px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.navProfile:hover { background: rgba(255, 255, 255, 0.2); }
-
-/* Legacy profile fallback */
-.navBtn2 a {
-  text-decoration: none;
-  color: whitesmoke;
 }

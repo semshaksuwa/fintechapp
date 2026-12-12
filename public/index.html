@@ -68,36 +68,53 @@
       </div>
 
       <div class="main">
-        <div class="card1">
-          <h3 style="color: rgb(166, 9, 9); text-align: center;">Get 10% Cash Back</h3>
+        <div class="card1" style="text-align: center;">
+          <h3 style="color: rgb(166, 9, 9);">Get 3% Cash Back</h3>
           <p>On data recharge, airtime recharge, and bill payments.</p>
         </div>
 
-                <div class="card6">
+                <div class="card6 recharge-services" aria-label="Recharge and bills">
+          <a class="service-action" href="airtime.html" title="Buy Airtime">
+            <span class="service-icon airtime-icon"><i class="fa-solid fa-mobile-screen-button"></i></span>
+            <span>Airtime</span>
+          </a>
 
-  <a href="airtime.html" title="Airtime">
-    <i class="fa-solid fa-mobile-screen-button"></i>
-  </a>
+          <a class="service-action" href="data.html" title="Buy Data">
+            <span class="service-icon data-icon"><i class="fa-solid fa-wifi"></i></span>
+            <span>Data</span>
+          </a>
 
-  <a href="data.html" title="Data">
-    <i class="fa-solid fa-wifi"></i>
-  </a>
-
-  <a href="electricity.html" title="Electricity">
-    <i class="fa-solid fa-bolt"></i>
-  </a>
-
-</div>
+          <a class="service-action" href="electricity.html" title="Pay Electricity Bill">
+            <span class="service-icon electricity-icon"><i class="fa-solid fa-bolt"></i></span>
+            <span>Electricity</span>
+          </a>
+        </div>
 
         <div class="card2">
           <div class="card3">
 
           </div>
 
-          <div class="card4">
-            <a href="#"><i class="fa-solid fa-football"></i></a>
-            <a href="#"><i class="fa-solid fa-dollar-sign"></i></a>
-            <a href="#"><i class="fa-solid fa-gamepad"></i></a>
+          <div class="card4 more-services">
+            <a class="service-action" href="#" title="Betting">
+              <span class="service-icon betting-icon"><i class="fa-solid fa-futbol"></i></span>
+              <span>Betting</span>
+            </a>
+
+            <a class="service-action" href="#" title="PayTV">
+              <span class="service-icon paytv-icon"><i class="fa-solid fa-tv"></i></span>
+              <span>PayTV</span>
+            </a>
+
+            <a class="service-action" href="#" title="Education">
+              <span class="service-icon education-icon"><i class="fa-solid fa-graduation-cap"></i></span>
+              <span>Education</span>
+            </a>
+
+            <button class="service-action" type="button" onclick="openInvestmentModal()" title="Invest in SUWA DATA">
+              <span class="service-icon investment-icon"><i class="fa-solid fa-chart-line"></i></span>
+              <span>Investment</span>
+            </button>
           </div>
         </div>
       </div>
@@ -105,25 +122,6 @@
   </div>
 
   <script type="module" src="app.js"></script>
-  <!-- FCM Token panel -->
-  <div id="fcm-token-panel" style="position:fixed;right:16px;bottom:16px;background:#fff;border:1px solid #ddd;padding:12px;border-radius:6px;box-shadow:0 6px 18px rgba(0,0,0,.08);display:none;min-width:280px;z-index:9999">
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-      <strong>FCM Token</strong>
-      <button onclick="toggleTokenPanel()" class="btn secondary" style="padding:4px 8px">Close</button>
-    </div>
-    <div id="fcmTokenValue" style="word-break:break-all;background:#f6f6f6;padding:8px;border-radius:4px;font-size:12px;color:#333;max-height:140px;overflow:auto">No token</div>
-    <div style="margin-top:8px;display:flex;gap:8px">
-      <button id="copyFcmTokenBtn" class="btn primary" type="button" onclick="copyFcmToken()" disabled>Copy token</button>
-      <button class="btn" type="button" onclick="console.log(window._fcmToken)">Log token</button>
-    </div>
-  </div>
-  <script>
-    window.addEventListener('DOMContentLoaded', () => {
-      if (typeof window.initializeDashboard === 'function') {
-        window.initializeDashboard();
-      }
-    });
-  </script>
 
   <!-- =========================================================
        FUNDING MODAL
@@ -156,6 +154,26 @@
 
       <button type="button" class="funding-confirm" onclick="confirmWalletFunding()">I Have Made the Transfer</button>
       <p class="funding-note">Your transfer may take a few minutes to be verified.</p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       SUWA DATA INVESTMENT MODAL
+       Investment is restricted to this application.
+  ========================================================== -->
+  <div class="funding-modal" id="investmentModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="investmentTitle">
+      <button type="button" class="funding-close" onclick="closeInvestmentModal()" aria-label="Close">×</button>
+      <div class="funding-icon investment-modal-icon"><i class="fa-solid fa-chart-line"></i></div>
+      <p class="funding-eyebrow">SUWA DATA INVESTMENT</p>
+      <h2 id="investmentTitle">Invest in SUWA DATA</h2>
+      <p class="funding-description">Invest directly in SUWA DATA from your wallet. This investment is available only inside this app.</p>
+
+      <label class="funding-label" for="investmentAmount">Investment amount</label>
+      <input class="funding-input" id="investmentAmount" type="number" min="1" step="0.01" placeholder="Enter amount">
+
+      <button type="button" class="funding-confirm" onclick="confirmInvestment()">Confirm Investment</button>
+      <p class="funding-note">Please confirm the amount before continuing.</p>
     </div>
   </div>
 </body>

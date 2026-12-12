@@ -55,3 +55,53 @@ body { background: #f2f4ff; font-family: Arial, sans-serif; margin: 0; }
 
 /* Mobile layout */
 @media (max-width: 480px) { .menu-card { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .profile-card,
+  .info-card {
+    margin-left: 10px;
+    margin-right: 10px;
+  }
+
+  .profile-card {
+    padding: 16px 12px;
+  }
+
+  .row {
+    flex-wrap: wrap;
+  }
+
+  .row b,
+  .row span {
+    max-width: 100%;
+    overflow-wrap: anywhere;
+  }
+
+  .image-picker {
+    align-items: flex-start;
+  }
+
+  .modal {
+    padding: 10px;
+    align-items: flex-end;
+  }
+
+  .modal-content {
+    width: 100%;
+    border-radius: 18px 18px 8px 8px;
+  }
+}
+
+@media (max-width: 360px) {
+  .menu-card {
+    grid-template-columns: 1fr;
+  }
+
+  .menu-card .menu.logout {
+    grid-column: 1;
+  }
+
+  .avatar {
+    width: 72px;
+    height: 72px;
+  }
+}

@@ -889,6 +889,59 @@ function confirmWalletFunding() {
 
 
 /* =========================================================
+   SUWA DATA INVESTMENT
+   Keeps investments inside the app and validates wallet balance.
+========================================================= */
+
+function openInvestmentModal() {
+  if (!requireLogin()) return;
+
+  const modal = document.getElementById("investmentModal");
+  if (!modal) return;
+
+  document.getElementById("investmentAmount").value = "";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.getElementById("investmentAmount").focus();
+}
+
+function closeInvestmentModal() {
+  const modal = document.getElementById("investmentModal");
+  if (!modal) return;
+
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function confirmInvestment() {
+  if (!requireLogin()) return;
+
+  const amountInput = document.getElementById("investmentAmount");
+  const amount = Number(amountInput?.value);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Please enter a valid investment amount.");
+    amountInput?.focus();
+    return;
+  }
+
+  const currentBalance = loadState();
+  if (amount > currentBalance) {
+    alert("Insufficient wallet balance for this investment.");
+    amountInput?.focus();
+    return;
+  }
+
+  const newBalance = currentBalance - amount;
+  saveBalance(newBalance);
+  updateBalanceDisplay(newBalance);
+  recordTransaction("SUWA DATA Investment", amount, newBalance);
+  closeInvestmentModal();
+  alert(`Investment of ${formatCurrency(amount)} submitted successfully.`);
+}
+
+
+/* =========================================================
    LOGOUT
 ========================================================= */
 
@@ -952,6 +1005,9 @@ window.openFundingModal = openFundingModal;
 window.closeFundingModal = closeFundingModal;
 window.copyFundingAccount = copyFundingAccount;
 window.confirmWalletFunding = confirmWalletFunding;
+window.openInvestmentModal = openInvestmentModal;
+window.closeInvestmentModal = closeInvestmentModal;
+window.confirmInvestment = confirmInvestment;
 
 
 /* =========================================================
@@ -982,71 +1038,6 @@ window.addEventListener(
 window.addEventListener("focus", () => {
   syncBalanceFromStorage();
 });
-
-// ------------------------
-// FCM token UI helpers
-// ------------------------
-function updateTokenUI() {
-  const el = document.getElementById('fcmTokenValue');
-  const copyBtn = document.getElementById('copyFcmTokenBtn');
-  if (el) {
-    el.textContent = window._fcmToken || 'No token';
-  }
-  if (copyBtn) {
-    copyBtn.disabled = !window._fcmToken;
-  }
-}
-
-async function showFcmToken() {
-  // ensure service worker is registered and token is present
-  if (!('serviceWorker' in navigator)) {
-    alert('Service workers not supported in this browser.');
-    return;
-  }
-
-  if (!window._fcmToken && typeof messaging !== 'undefined' && messaging) {
-    try {
-      const registration = await navigator.serviceWorker.getRegistration();
-      const token = await getToken(messaging, { vapidKey: FCM_VAPID_KEY, serviceWorkerRegistration: registration });
-      window._fcmToken = token;
-      console.log('FCM registration token:', token);
-    } catch (err) {
-      console.error('Unable to retrieve FCM token', err);
-      alert('Unable to retrieve FCM token: ' + (err && err.message ? err.message : err));
-    }
-  }
-
-  updateTokenUI();
-  const panel = document.getElementById('fcm-token-panel');
-  if (panel) panel.style.display = 'block';
-}
-
-function toggleTokenPanel(force) {
-  const panel = document.getElementById('fcm-token-panel');
-  if (!panel) return;
-  if (force === 'open') return (panel.style.display = 'block');
-  if (panel.style.display === 'block') panel.style.display = 'none';
-  else panel.style.display = 'block';
-}
-
-function copyFcmToken() {
-  const token = window._fcmToken;
-  if (!token) {
-    alert('No FCM token available to copy.');
-    return;
-  }
-
-  navigator.clipboard.writeText(token).then(() => {
-    try { showToast({ message: 'Token copied to clipboard', type: 'success' }); } catch (e) { alert('Token copied'); }
-  }, (err) => {
-    console.error('Copy failed', err);
-    alert('Copy failed');
-  });
-}
-
-window.showFcmToken = showFcmToken;
-window.copyFcmToken = copyFcmToken;
-window.toggleTokenPanel = toggleTokenPanel;
 
 // =========================================================
 // PAYMENT CALLBACK HANDLER
@@ -1141,16 +1132,21 @@ function updateNavbarProfile() {
 
   if (!avatar) return;
 
-  const name = user?.name || user?.fullName || user?.email || "Profile";
+  const name = user?.name || user?.fullName || user?.email || "User";
+  const initial = String(name).trim().charAt(0).toUpperCase() || "U";
 
-  avatar.innerHTML = "";
-  if (user?.photoURL) {
+  avatar.replaceChildren();
+  avatar.textContent = initial;
+
+  if (typeof user?.photoURL === "string" && user.photoURL.trim()) {
     const image = document.createElement("img");
     image.src = user.photoURL;
     image.alt = name;
-    avatar.appendChild(image);
-  } else {
-    avatar.textContent = (String(name).trim().charAt(0).toUpperCase() || "U");
+    image.addEventListener("error", () => {
+      avatar.replaceChildren();
+      avatar.textContent = initial;
+    });
+    avatar.replaceChildren(image);
   }
 }
 
