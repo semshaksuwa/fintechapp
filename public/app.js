@@ -290,13 +290,24 @@ function saveUsers(users) {
       .replace(/'/g, '&#39;');
   }
 
+// Fallback generator for accounts when a user doesn't already have a stored account number.
 function generateAccountNumber() {
-  const base = 1000000000;
-  const randomSuffix = Math.floor(
-    Math.random() * 900000000
+  const existingUsers = getStoredUsers();
+  const existingNumbers = new Set(
+    existingUsers
+      .map((user) => String(user.accountNo || user.accountNumber || ""))
+      .filter(Boolean)
   );
 
-  return String(base + randomSuffix);
+  let candidate = "";
+
+  do {
+    const base = 1000000000;
+    const randomSuffix = Math.floor(Math.random() * 900000000);
+    candidate = String(base + randomSuffix);
+  } while (existingNumbers.has(candidate));
+
+  return candidate;
 }
 
 
@@ -322,11 +333,28 @@ function getCurrentUser() {
 }
 
 
+// Keep the current user record consistent across the app by storing both accountNo and accountNumber.
 function saveCurrentUser(user) {
+  const normalizedUser = {
+    ...user,
+    accountNo:
+      user.accountNo ||
+      user.accountNumber ||
+      user.phone ||
+      generateAccountNumber(),
+    accountNumber:
+      user.accountNumber ||
+      user.accountNo ||
+      user.phone ||
+      generateAccountNumber()
+  };
+
   localStorage.setItem(
     CURRENT_USER_KEY,
-    JSON.stringify(user)
+    JSON.stringify(normalizedUser)
   );
+
+  return normalizedUser;
 }
 
 
@@ -334,13 +362,16 @@ function saveCurrentUser(user) {
    USER STORAGE KEYS
 ========================================================= */
 
+// Balance and history are stored per account so each user keeps their own wallet record.
 function getUserBalanceKey(user) {
-  return `${STORAGE_KEY_PREFIX}balance_${user.accountNo}`;
+  const accountKey = user.accountNo || user.accountNumber || user.phone || "guest";
+  return `${STORAGE_KEY_PREFIX}balance_${accountKey}`;
 }
 
 
 function getUserHistoryKey(user) {
-  return `${STORAGE_KEY_PREFIX}history_${user.accountNo}`;
+  const accountKey = user.accountNo || user.accountNumber || user.phone || "guest";
+  return `${STORAGE_KEY_PREFIX}history_${accountKey}`;
 }
 
 
@@ -414,9 +445,12 @@ async function loginUser(identifier, password) {
     return { success: false, message: 'Incorrect password. Please try again.' };
   }
 
-  saveCurrentUser(user);
+  const normalizedUser = saveCurrentUser({
+    ...user,
+    accountNo: user.accountNo || user.accountNumber || generateAccountNumber()
+  });
 
-  return { success: true };
+  return { success: true, user: normalizedUser };
 }
 
 
@@ -473,12 +507,12 @@ function loadState() {
 
   if (accountNameElement) {
     accountNameElement.textContent =
-      currentUser.name;
+      currentUser.name || currentUser.email || "User";
   }
 
   if (accountNoElement) {
     accountNoElement.textContent =
-      currentUser.accountNo;
+      currentUser.accountNo || "0000000000";
   }
 
   updateBalanceDisplay(balance);
@@ -488,6 +522,76 @@ function loadState() {
   }
 
   return balance;
+}
+
+function syncBalanceFromStorage() {
+  const currentUser = getCurrentUser();
+
+  if (!currentUser) {
+    updateBalanceDisplay(0);
+    if (accountNameElement) {
+      accountNameElement.textContent = "Guest";
+    }
+    if (accountNoElement) {
+      accountNoElement.textContent = "0000000000";
+    }
+    return 0;
+  }
+
+  const balanceKey = getUserBalanceKey(currentUser);
+  const storedBalance = localStorage.getItem(balanceKey);
+  const balance = storedBalance === null ? 0 : Number.parseFloat(storedBalance) || 0;
+
+  if (accountNameElement) {
+    accountNameElement.textContent = currentUser.name || currentUser.email || "User";
+  }
+
+  if (accountNoElement) {
+    accountNoElement.textContent = currentUser.accountNo || "0000000000";
+  }
+
+  updateBalanceDisplay(balance);
+  return balance;
+}
+
+function attachRealtimeBalanceSync() {
+  const currentUser = getCurrentUser();
+
+  if (!currentUser) {
+    return;
+  }
+
+  const balanceKey = getUserBalanceKey(currentUser);
+
+  window.addEventListener("storage", (event) => {
+    if (!event.key) {
+      return;
+    }
+
+    if (event.key === balanceKey || event.key === CURRENT_USER_KEY) {
+      syncBalanceFromStorage();
+    }
+  });
+
+  if (window.__fintech_balance_interval) {
+    clearInterval(window.__fintech_balance_interval);
+  }
+
+  window.__fintech_balance_interval = setInterval(() => {
+    const activeUser = getCurrentUser();
+    if (!activeUser) {
+      return;
+    }
+
+    const userKey = getUserBalanceKey(activeUser);
+    const storedBalance = localStorage.getItem(userKey);
+    const currentBalance = storedBalance === null ? 0 : Number.parseFloat(storedBalance) || 0;
+    const visibleBalance = document.getElementById("amount")?.textContent || "";
+
+    if (visibleBalance && !visibleBalance.includes(formatCurrency(currentBalance).replace("₦ ", ""))) {
+      syncBalanceFromStorage();
+    }
+  }, 1500);
 }
 
 
@@ -547,9 +651,20 @@ function saveBalance(amount) {
     return;
   }
 
+  const safeAmount = Number(amount).toFixed(2);
+
   localStorage.setItem(
     getUserBalanceKey(currentUser),
-    Number(amount).toFixed(2)
+    safeAmount
+  );
+
+  window.dispatchEvent(
+    new CustomEvent("balance:updated", {
+      detail: {
+        amount: Number(safeAmount),
+        user: currentUser
+      }
+    })
   );
 }
 
@@ -698,11 +813,14 @@ function updateBalanceDisplay(amount) {
    TEMPORARY LOCAL VERSION
 ========================================================= */
 
-function addMoney() {
+// Initialize a Flutterwave wallet top-up request and redirect the user to the hosted payment page.
+async function addMoney() {
 
   if (!requireLogin()) {
     return;
   }
+
+  const user = getCurrentUser();
 
   const input =
     prompt(
@@ -728,25 +846,32 @@ function addMoney() {
     return;
   }
 
-  const currentBalance =
-    loadState();
+  try {
+    const response = await fetch("http://localhost:5000/api/wallet/initialize", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        amount,
+        email: user?.email || "",
+        phone: user?.phone || user?.accountNo || "",
+        fullName: user?.name || user?.fullName || "SUWA DATA User"
+      })
+    });
 
-  const newBalance =
-    currentBalance + amount;
+    const payload = await response.json();
 
-  saveBalance(newBalance);
+    if (!response.ok || !payload?.success || !payload?.data?.link) {
+      throw new Error(payload?.message || "Unable to start wallet funding.");
+    }
 
-  updateBalanceDisplay(newBalance);
+    window.location.href = payload.data.link;
 
-  recordTransaction(
-    "Credit",
-    amount,
-    newBalance
-  );
-
-  alert(
-    `Your account has been credited with ${formatCurrency(amount)}.`
-  );
+  } catch (error) {
+    console.error("Flutterwave wallet top-up error:", error);
+    alert(error.message || "Unable to initialize wallet funding.");
+  }
 }
 
 
@@ -839,8 +964,8 @@ function initializeDashboard() {
 
   if (requireLogin()) {
 
-    loadState();
-
+    syncBalanceFromStorage();
+    attachRealtimeBalanceSync();
     loadHistory();
   }
 }
@@ -852,6 +977,9 @@ function initializeDashboard() {
 ========================================================= */
 
 window.addMoney =
+  addMoney;
+
+window.initializeWalletTopup =
   addMoney;
 
 window.withdrawCash =
@@ -879,7 +1007,8 @@ window.initializeDashboard =
 window.addEventListener(
   "DOMContentLoaded",
   () => {
-    loadState();
+    syncBalanceFromStorage();
+    attachRealtimeBalanceSync();
 
     loadHistory();
 
@@ -891,6 +1020,10 @@ window.addEventListener(
 
   }
 );
+
+window.addEventListener("focus", () => {
+  syncBalanceFromStorage();
+});
 
 // ------------------------
 // FCM token UI helpers

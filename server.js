@@ -16,8 +16,15 @@ app.use(express.static(path.join(__dirname, "public")));
 const FLW_TOKEN_URL =
   "https://idp.flutterwave.com/realms/flutterwave/protocol/openid-connect/token";
 
+const FLW_PAYMENT_URL =
+  "https://api.flutterwave.com/v3/payments";
+
 let accessToken = null;
 let tokenExpiresAt = 0;
+
+const FLW_SECRET_KEY =
+  process.env.FLW_SECRET_KEY ||
+  process.env.FLW_CLIENT_SECRET;
 
 
 // ==========================================
@@ -123,6 +130,130 @@ app.get(
     }
 );
 
+
+// ==========================================
+// FLUTTERWAVE WALLET TOP-UP INITIATION
+// ==========================================
+
+app.post("/api/wallet/initialize", async (req, res) => {
+
+    try {
+
+        const {
+            amount,
+            email,
+            phone,
+            fullName,
+            redirectUrl
+        } = req.body || {};
+
+        if (!amount || Number(amount) <= 0) {
+            return res.status(400).json({
+                success: false,
+                message: "Please enter a valid amount."
+            });
+        }
+
+        const userEmail = String(email || "").trim();
+        const userPhone = String(phone || "").trim();
+        const userName = String(fullName || "").trim() || "SUWA DATA User";
+
+        if (!userEmail || !userPhone) {
+            return res.status(400).json({
+                success: false,
+                message: "Email and phone are required for wallet funding."
+            });
+        }
+
+        const normalizedAmount = Number(amount);
+        const paymentUrl = redirectUrl || "http://localhost:5000/api/flutterwave/callback";
+        const txRef = `SUWA-WALLET-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+
+        if (!FLW_SECRET_KEY) {
+            return res.status(500).json({
+                success: false,
+                message: "Flutterwave secret key is missing. Add FLW_SECRET_KEY to your environment."
+            });
+        }
+
+        const response = await axios.post(
+            FLW_PAYMENT_URL,
+            {
+                tx_ref: txRef,
+                amount: normalizedAmount,
+                currency: "NGN",
+                payment_options: "card,banktransfer,ussd",
+                redirect_url: paymentUrl,
+                customer: {
+                    email: userEmail,
+                    phonenumber: userPhone,
+                    name: userName
+                },
+                customizations: {
+                    title: "SUWA DATA Wallet Funding",
+                    description: "Top up your SUWA DATA wallet balance",
+                    logo: "https://example.com/logo.png"
+                }
+            },
+            {
+                headers: {
+                    Authorization: `Bearer ${FLW_SECRET_KEY}`,
+                    "Content-Type": "application/json",
+                    Accept: "application/json"
+                }
+            }
+        );
+
+        return res.json({
+            success: true,
+            message: "Flutterwave payment link created successfully.",
+            data: response.data.data,
+            tx_ref: txRef
+        });
+
+    } catch (error) {
+        console.error("Wallet initialization error:", error.response?.data || error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to initialize wallet funding.",
+            error: error.response?.data || error.message
+        });
+    }
+});
+
+// ==========================================
+// FLUTTERWAVE CALLBACK PAGE
+// ==========================================
+
+app.get("/api/flutterwave/callback", (req, res) => {
+    const status = req.query.status || "unknown";
+    const txRef = req.query.tx_ref || "";
+
+    res.send(`
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <meta charset="UTF-8" />
+        <title>Wallet Payment</title>
+        <style>
+          body { font-family: Arial, sans-serif; background: #f5f5f5; display: grid; place-items: center; min-height: 100vh; }
+          .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: center; max-width: 420px; }
+          h2 { color: #0a7d52; }
+          p { color: #444; }
+          .small { font-size: 12px; color: #666; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <h2>Wallet payment status</h2>
+          <p><strong>Status:</strong> ${status}</p>
+          <p><strong>Reference:</strong> ${txRef}</p>
+          <p class="small">You can close this page and return to the app.</p>
+        </div>
+      </body>
+      </html>
+    `);
+});
 
 // ==========================================
 // START SERVER

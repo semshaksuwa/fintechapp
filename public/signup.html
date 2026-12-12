@@ -7,6 +7,7 @@
   <title>Create Account | SUWA DATA</title>
 
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css" />
 </head>
 
 <body>
@@ -15,11 +16,16 @@
 
     <section class="auth-card" aria-labelledby="signupTitle">
 
-      <h1 id="signupTitle">Create Account</h1>
+      <div class="auth-header">
+        <div class="auth-icon" aria-hidden="true">
+          <i class="fa-solid fa-user-plus"></i>
+        </div>
+        <h1 id="signupTitle">Create Account</h1>
+      </div>
 
-      <p class="auth-subtitle">
-        Create your SUWA DATA account
-      </p>
+      <p class="auth-subtitle" style="text-align: center; color: green;">
+        Create your SUWA DATA account 
+      </p> <br>
 
       <form id="signupForm" class="auth-form" novalidate>
 
@@ -254,10 +260,15 @@ signupForm.addEventListener("submit", async (event) => {
       .trim()
       .toLowerCase();
 
+  // Use the phone number as the account identifier for this user.
   const phone =
     document.getElementById("signupPhone")
       .value
       .trim();
+
+  // Remove formatting to keep the account number consistent and easier to store.
+  const normalizedPhone =
+    phone.replace(/\D/g, "");
 
   const address =
     document.getElementById("signupAddress")
@@ -288,6 +299,17 @@ signupForm.addEventListener("submit", async (event) => {
 
     showMessage(
       "Please complete all required fields."
+    );
+
+    return;
+
+  }
+
+
+  if (normalizedPhone.length < 7) {
+
+    showMessage(
+      "Please enter a valid phone number."
     );
 
     return;
@@ -352,6 +374,11 @@ signupForm.addEventListener("submit", async (event) => {
       userCredential.user;
 
 
+    // The account number for the wallet is the phone number used during signup.
+    const accountNumber =
+      normalizedPhone;
+
+
     /*
      * Store the user's display name
      * in Firebase Authentication.
@@ -372,17 +399,11 @@ signupForm.addEventListener("submit", async (event) => {
      * trusted from the frontend.
      */
 
-    const accountNumber =
-      "10" +
-      Date.now()
-        .toString()
-        .slice(-8);
-
-
     /*
      * Create user profile in Firestore.
      */
 
+    // Save the user record to Firebase with the phone-based account number.
     await setDoc(
       doc(db, "users", user.uid),
       {
@@ -393,7 +414,7 @@ signupForm.addEventListener("submit", async (event) => {
 
         email,
 
-        phone,
+        phone: normalizedPhone,
 
         address,
 
@@ -405,6 +426,42 @@ signupForm.addEventListener("submit", async (event) => {
           serverTimestamp()
 
       }
+    );
+
+    // Keep a local fallback copy so the dashboard can load the account immediately without waiting for Firebase.
+    const savedUsers = JSON.parse(
+      localStorage.getItem("fintechapp_users") || "[]"
+    );
+
+    const existingUserIndex = savedUsers.findIndex(
+      (entry) => String(entry.email || "").toLowerCase() === email
+    );
+
+    const localUser = {
+      uid: user.uid,
+      email,
+      name: fullName,
+      phone: normalizedPhone,
+      accountNo: accountNumber,
+      accountNumber,
+      password
+    };
+
+    if (existingUserIndex >= 0) {
+      savedUsers[existingUserIndex] = localUser;
+    } else {
+      savedUsers.push(localUser);
+    }
+
+    localStorage.setItem(
+      "fintechapp_users",
+      JSON.stringify(savedUsers)
+    );
+
+    // Store the logged-in user with the same account number so the dashboard can show it instantly.
+    localStorage.setItem(
+      "fintechapp_current_user",
+      JSON.stringify(localUser)
     );
 
 

@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0"
+  >
+
+  <title>SUWA DATA | Data</title>
+
+  <link
+    rel="stylesheet"
+    href="style.css"
+  >
+
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+  >
+</head>
+
+<body>
+
+  <div class="conatainer">
+
+    <!-- HEADER -->
+    <div class="header">
+
+      <div class="logo">
+        <h1>SUWA DATA.</h1>
+      </div>
+
+      <nav class="navActions">
+
+        <a
+          class="btn secondary"
+          href="index.html"
+        >
+          Dashboard
+        </a>
+
+      </nav>
+
+      <button
+        class="navBtn"
+        onclick="logout()"
+        type="button"
+        title="Logout"
+      >
+        <i class="fa-solid fa-right-from-bracket"></i>
+      </button>
+
+    </div>
+
+
+    <!-- CONTENT -->
+    <div class="content">
+
+      <!-- Data CARD -->
+      <div class="balance">
+
+        <div class="balance-card">
+
+          <!-- TITLE -->
+          <div class="balance-header">
+
+            <div>
+
+              <p class="balance-label">
+                Data Recharge
+              </p>
+
+              <h2 class="balance-value">
+                <i class="fa-solid fa-mobile-screen-button"></i>
+                Buy Data
+              </h2>
+
+            </div>
+
+            <div class="balance-chip">
+              Suwa
+            </div>
+
+          </div>
+
+
+          <!-- FORM -->
+          <div class="balance-details">
+
+            <!-- NETWORK -->
+            <label
+              for="network"
+              class="detail-label"
+            >
+              Network
+            </label>
+
+            <select
+              id="network"
+              class="service-input"
+            >
+
+              <option value="">
+                Select Network
+              </option>
+
+              <option value="MTN">
+                MTN
+              </option>
+
+              <option value="AIRTEL">
+                Airtel
+              </option>
+
+              <option value="GLO">
+                Glo
+              </option>
+
+              <option value="9MOBILE">
+                9mobile
+              </option>
+
+            </select>
+
+
+            <!-- PHONE NUMBER -->
+            <label
+              for="phoneNumber"
+              class="detail-label"
+            >
+              Phone Number
+            </label>
+
+            <input
+              type="tel"
+              id="phoneNumber"
+              class="service-input"
+              placeholder="e.g 08122"
+              maxlength="11"
+              inputmode="numeric"
+            >
+
+
+            <!-- AMOUNT -->
+            <label
+              for="dataAmount"
+              class="detail-label"
+            >
+              Amount
+            </label>
+
+            <input
+              type="number"
+              id="dataAmount"
+              class="service-input"
+              placeholder="Enter amount"
+              min="50"
+              step="50"
+            >
+
+
+            <!-- QUICK AMOUNTS -->
+            <div class="quick-amounts">
+
+              <button
+                type="button"
+                class="quick-btn"
+                onclick="setDataAmount(100)"
+              >
+                ₦100
+              </button>
+
+              <button
+                type="button"
+                class="quick-btn"
+                onclick="setDataAmount(200)"
+              >
+                ₦200
+              </button>
+
+              <button
+                type="button"
+                class="quick-btn"
+                onclick="setDataAmount(500)"
+              >
+                ₦500
+              </button>
+
+              <button
+                type="button"
+                class="quick-btn"
+                onclick="setDataAmount(1000)"
+              >
+                ₦1,000
+              </button>
+
+              <button
+                type="button"
+                class="quick-btn"
+                onclick="setAirtimeAmount(2000)"
+              >
+                ₦2,000
+              </button>
+
+            </div>
+
+          </div>
+
+
+          <!-- ACTIONS -->
+          <div class="balance-actions">
+
+            <button
+              class="btn secondary"
+              type="button"
+              onclick="goBack()"
+            >
+              <i class="fa-solid fa-arrow-left"></i>
+              Back
+            </button>
+
+            <button
+              class="btn primary"
+              type="button"
+              onclick="buyData()"
+            >
+              <i class="fa-solid fa-mobile-screen-button"></i>
+              Buy Data
+            </button>
+
+          </div>
+
+
+          <!-- FOOTER -->
+          <div class="balance-footer">
+
+            <p
+              id="airtimeMessage"
+              class="service-message"
+            ></p>
+
+            <a
+              class="btn history-btn"
+              href="transactions.html"
+            >
+              View Transaction History
+            </a>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+
+  <!-- JAVASCRIPT -->
+
+  <script type="module">
+
+    import {
+      initializeApp
+    } from
+    "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
+
+
+    const firebaseConfig = {
+
+      apiKey:
+        "AIzaSyDpeyMB0qPIbpflqE-8qKhwxjR9mcujwAU",
+
+      authDomain:
+        "suwadata-6d4f3.firebaseapp.com",
+
+      projectId:
+        "suwadata-6d4f3",
+
+      storageBucket:
+        "suwadata-6d4f3.firebasestorage.app",
+
+      messagingSenderId:
+        "975964553666",
+
+      appId:
+        "1:975964553666:web:c2c1e0897b645575ced65b"
+
+    };
+
+
+    initializeApp(firebaseConfig);
+
+
+    /* ===============================
+       LOGOUT
+    =============================== */
+
+    window.logout = function () {
+
+      localStorage.removeItem(
+        "fintechapp_current_user"
+      );
+
+      window.location.href =
+        "login.html";
+
+    };
+
+
+    /* ===============================
+       SET QUICK AMOUNT
+    =============================== */
+
+    window.setDataAmount = function (amount) {
+
+      const input =
+        document.getElementById(
+          "dataAmount"
+        );
+
+      input.value = amount;
+
+    };
+
+
+    /* ===============================
+       BACK BUTTON
+    =============================== */
+
+    window.goBack = function () {
+
+      window.location.href =
+        "index.html";
+
+    };
+
+
+    /* ===============================
+       BUY AIRTIME
+    =============================== */
+
+    window.buyData= function () {
+
+      const network =
+        document.getElementById(
+          "network"
+        ).value;
+
+      const phoneNumber =
+        document.getElementById(
+          "phoneNumber"
+        ).value.trim();
+
+      const amount =
+        parseFloat(
+          document.getElementById(
+            "dataAmount"
+          ).value
+        );
+
+      const message =
+        document.getElementById(
+          "dataMessage"
+        );
+
+
+      message.textContent = "";
+
+
+      /* NETWORK */
+
+      if (!network) {
+
+        message.textContent =
+          "Please select a network.";
+
+        return;
+
+      }
+
+
+      /* PHONE NUMBER */
+
+      if (
+        !/^0\d{10}$/.test(phoneNumber)
+      ) {
+
+        message.textContent =
+          "Please enter a valid 11-digit Nigerian phone number.";
+
+        return;
+
+      }
+
+
+      /* AMOUNT */
+
+      if (
+        Number.isNaN(amount) ||
+        amount < 50
+      ) {
+
+        message.textContent =
+          "Minimum  amount is ₦50.";
+
+        return;
+
+      }
+
+
+      /* SUCCESS FOR NOW */
+
+      message.style.color =
+        "#1f3bb3";
+
+      message.textContent =
+        `${network} data request for ${phoneNumber} — ₦${amount.toLocaleString(
+          "en-NG"
+        )} is ready to be processed.`;
+
+      console.log({
+
+        service: "data",
+
+        network,
+
+        phoneNumber,
+
+        amount
+
+      });
+
+    };
+
+  </script>
+
+  <script type="module" src="airtime.js"></script>
+
+</body>
+
+</html>

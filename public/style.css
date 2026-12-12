@@ -462,10 +462,30 @@ nav li a{
   padding: 32px;
 }
 
+.auth-header {
+  display: grid;
+  justify-items: center;
+  gap: 12px;
+  margin-bottom: 20px;
+}
+
+.auth-icon {
+  width: 72px;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #1f3bb3 0%, #0f2e96 100%);
+  color: #ffffff;
+  font-size: 28px;
+  box-shadow: 0 12px 24px rgba(31, 59, 179, 0.24);
+}
+
 .auth-card h1 {
-  margin-bottom: 24px;
+  margin-bottom: 0;
   font-size: 28px;
   color: #13294b;
+  text-align: center;
 }
 
 .auth-form {
@@ -580,6 +600,15 @@ nav li a{
   line-height: 1;
   min-width: 18px;
   text-align: center;
+}
+
+.navBtn2{
+
+}
+/*button for profile*/
+.navBtn2 a{
+  text-decoration: none;
+  color: whitesmoke;
 }
 
 /* Notification center */

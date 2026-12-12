@@ -1,0 +1,73 @@
+<!-- Profile page: SuwaData account overview and edit controls -->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!-- Page metadata and shared profile stylesheet -->
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>SuwaData - Profile</title>
+  <link rel="stylesheet" href="profile.css">
+</head>
+<body>
+  <!-- Header with back navigation and page title -->
+  <header class="profile-top">
+    <button type="button" class="back-btn" onclick="history.back()" aria-label="Go back">←</button>
+    <h2>My Profile</h2>
+  </header>
+
+  <main>
+    <!-- Account summary: avatar, name, phone, verification, and edit button -->
+    <section class="profile-card">
+      <div class="avatar" id="avatar">U</div>
+      <h3 id="userName">User</h3>
+      <p id="userPhone"></p>
+      <span class="verified">✓ Verified</span>
+      <button type="button" class="edit-btn" onclick="openEditProfile()">Edit Profile</button>
+    </section>
+
+    <!-- Read-only account information -->
+    <section class="info-card">
+      <div class="row"><span>Full Name</span><b id="fullname">User</b></div>
+      <div class="row"><span>Email</span><b id="userEmail">—</b></div>
+      <div class="row"><span>Account Number</span><b><span id="accountNumber">—</span> <small class="copy-btn" onclick="copyAcc()">Copy</small></b></div>
+      <div class="row"><span>Member Since</span><b id="memberSince">Nov 2026</b></div>
+    </section>
+
+    <!-- Profile menu and navigation actions -->
+    <section class="info-card menu-card">
+      <button class="edit-btn2" type="button" onclick="location.href='transactions.html'">Change PIN</button>
+      <button class="edit-btn2" type="button" onclick="location.href='transactions.html'">Notifications</button>
+      <button class="edit-btn2" type="button" onclick="location.href='mailto:support@suwadata.com'">Support</button>
+      <button class="edit-btn2" type="button" onclick="location.href='transactions.html'">My Transactions</button>
+      <button class="menu logout" type="button" onclick="logout()">Logout</button>
+    </section>
+  </main>
+
+  <!-- Modal used to edit the name, phone number, and profile image -->
+  <div class="modal" id="editProfileModal" aria-hidden="true">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="editProfileTitle">
+      <button type="button" class="close-modal" onclick="closeEditProfile()" aria-label="Close">×</button>
+      <h3 id="editProfileTitle">Edit Profile</h3>
+
+      <form id="editProfileForm">
+        <label for="editName">Full name</label>
+        <input id="editName" type="text" maxlength="60" required>
+
+        <label for="editPhone">Phone number</label>
+        <input id="editPhone" type="tel" maxlength="20">
+
+        <label for="editImage">Profile image</label>
+        <div class="image-picker">
+          <img id="previewAvatar" alt="Profile preview">
+          <input id="editImage" type="file" accept="image/*">
+        </div>
+
+        <button id="saveProfileButton" type="submit" class="save-btn">Save Changes</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Module script containing Firebase and profile functionality -->
+  <script type="module" src="profile.js"></script>
+</body>
+</html>
