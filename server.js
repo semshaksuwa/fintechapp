@@ -1,4 +1,5 @@
-require("dotenv").config();
+require("dotenv").config({ path: ".env" });
+require("dotenv").config({ path: "env.save", override: false });
 
 const path = require("path");
 const express = require("express");
@@ -221,38 +222,59 @@ app.post("/api/wallet/initialize", async (req, res) => {
     }
 });
 
-// ==========================================
-// FLUTTERWAVE CALLBACK PAGE
-// ==========================================
+// =========================================================
+// FLUTTERWAVE CALLBACK
+// Verifies the transaction before returning a successful status.
+// =========================================================
+app.get("/api/flutterwave/callback", async (req, res) => {
+    const status = String(req.query.status || "unknown").toLowerCase();
+    const txRef = String(req.query.tx_ref || "");
 
-app.get("/api/flutterwave/callback", (req, res) => {
-    const status = req.query.status || "unknown";
-    const txRef = req.query.tx_ref || "";
+    let verifiedStatus = "failed";
+    let verifiedAmount = "";
 
-    res.send(`
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8" />
-        <title>Wallet Payment</title>
-        <style>
-          body { font-family: Arial, sans-serif; background: #f5f5f5; display: grid; place-items: center; min-height: 100vh; }
-          .card { background: white; padding: 30px; border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); text-align: center; max-width: 420px; }
-          h2 { color: #0a7d52; }
-          p { color: #444; }
-          .small { font-size: 12px; color: #666; }
-        </style>
-      </head>
-      <body>
-        <div class="card">
-          <h2>Wallet payment status</h2>
-          <p><strong>Status:</strong> ${status}</p>
-          <p><strong>Reference:</strong> ${txRef}</p>
-          <p class="small">You can close this page and return to the app.</p>
-        </div>
-      </body>
-      </html>
-    `);
+    try {
+        const transactionId = req.query.transaction_id;
+
+        if (transactionId && FLW_SECRET_KEY) {
+            const verifyResponse = await axios.get(
+                `https://api.flutterwave.com/v3/transactions/${transactionId}/verify`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${FLW_SECRET_KEY}`
+                    }
+                }
+            );
+
+            const transaction = verifyResponse.data?.data;
+
+            if (
+                transaction &&
+                transaction.status === "successful" &&
+                transaction.tx_ref === txRef
+            ) {
+                verifiedStatus = "successful";
+                verifiedAmount = String(transaction.amount || "");
+            }
+        } else if (status === "successful") {
+            // Verification requires the transaction ID; do not credit without it.
+            verifiedStatus = "failed";
+        }
+    } catch (error) {
+        console.error("Flutterwave verification error:", error.response?.data || error.message);
+        verifiedStatus = "failed";
+    }
+
+    const params = new URLSearchParams({
+        wallet_status: verifiedStatus,
+        tx_ref: txRef
+    });
+
+    if (verifiedAmount) {
+        params.set("amount", verifiedAmount);
+    }
+
+    res.redirect(`/index.html?${params.toString()}`);
 });
 
 // ==========================================
@@ -264,6 +286,8 @@ app.listen(PORT, () => {
     console.log(
         `SUWA DATA backend running on http://localhost:${PORT}`
     );
+
+});
 
 // ==========================================
 // BUY AIRTIME
@@ -388,7 +412,5 @@ app.post("/api/airtime/purchase", async (req, res) => {
         });
 
     }
-
-});
 
 });

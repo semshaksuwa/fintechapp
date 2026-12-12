@@ -338,7 +338,7 @@ body {
   background-color: transparent;
   color: black;
 }
-}
+
 /*card container's*/
 .card1{
   height: 15vh;
@@ -602,9 +602,6 @@ nav li a{
   text-align: center;
 }
 
-.navBtn2{
-
-}
 /*button for profile*/
 .navBtn2 a{
   text-decoration: none;
@@ -800,4 +797,202 @@ select.service-input {
   .card3, .card4 { height: auto; padding: 12px; }
   .card6 { flex-wrap: wrap; gap: 12px; }
   .btn { padding: 10px 14px; font-size: 0.95rem; }
+}
+
+/* =========================================================
+   WALLET FUNDING MODAL
+   SmartCash-style account and transfer details panel.
+========================================================= */
+
+.funding-modal {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(5, 18, 72, 0.58);
+}
+
+.funding-modal.open { display: flex; }
+
+.funding-modal-card {
+  position: relative;
+  width: min(430px, 100%);
+  max-height: 92vh;
+  overflow-y: auto;
+  padding: 28px;
+  border-radius: 22px;
+  background: #ffffff;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(7, 27, 98, 0.25);
+}
+
+.funding-close {
+  position: absolute;
+  top: 12px;
+  right: 14px;
+  border: none;
+  background: none;
+  color: #6672b0;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.funding-icon {
+  width: 58px;
+  height: 58px;
+  margin: 0 auto 10px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #1f3bb3;
+  font-size: 24px;
+}
+
+.funding-eyebrow {
+  margin: 8px 0 4px;
+  color: #1f3bb3;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 1.2px;
+}
+
+.funding-modal-card h2 { margin: 4px 0 8px; color: #111b4a; }
+.funding-description { margin: 0 auto 18px; max-width: 340px; color: #747b96; line-height: 1.45; }
+
+.funding-account {
+  display: grid;
+  gap: 6px;
+  margin-bottom: 18px;
+  padding: 16px;
+  border: 1px solid #e4e8f7;
+  border-radius: 14px;
+  background: #f8f9ff;
+  text-align: left;
+}
+
+.funding-account > span {
+  margin-top: 6px;
+  color: #858ba3;
+  font-size: 12px;
+}
+
+.funding-account strong { color: #17235f; }
+
+.funding-account-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.funding-account-row strong {
+  font-size: 24px;
+  letter-spacing: 1px;
+}
+
+#copyFundingAccount {
+  border: none;
+  border-radius: 8px;
+  padding: 8px 10px;
+  background: #1f3bb3;
+  color: #fff;
+  cursor: pointer;
+}
+
+.funding-label {
+  display: block;
+  margin-bottom: 7px;
+  text-align: left;
+  color: #303960;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.funding-input {
+  width: 100%;
+  padding: 13px 14px;
+  border: 1px solid #dce1f1;
+  border-radius: 10px;
+  outline: none;
+  font-size: 16px;
+}
+
+.funding-input:focus {
+  border-color: #1f3bb3;
+  box-shadow: 0 0 0 3px rgba(31, 59, 179, 0.1);
+}
+
+.funding-confirm {
+  width: 100%;
+  margin-top: 12px;
+  border: none;
+  border-radius: 12px;
+  padding: 14px;
+  background: #1f3bb3;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.funding-confirm:hover { background: #0f2e96; }
+.funding-note { margin: 12px 0 0; color: #9499ac; font-size: 12px; }
+
+/* =========================================================
+   NAVBAR USER PROFILE
+   Profile is a compact avatar/name control before Logout.
+========================================================= */
+.navProfile {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  margin-left: 8px;
+  padding: 5px 10px 5px 5px;
+  border-radius: 24px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  text-decoration: none;
+}
+
+.navProfileAvatar {
+  width: 38px;
+  height: 38px;
+  overflow: hidden;
+  display: grid;
+  flex: 0 0 38px;
+  place-items: center;
+  border: 2px solid rgba(255, 255, 255, 0.75);
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0a1a8a;
+  font-size: 15px;
+  font-weight: 800;
+}
+
+.navProfileAvatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.navProfileName {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.navProfile:hover { background: rgba(255, 255, 255, 0.2); }
+
+/* Legacy profile fallback */
+.navBtn2 a {
+  text-decoration: none;
+  color: whitesmoke;
 }

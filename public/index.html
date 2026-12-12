@@ -26,12 +26,18 @@
         <i class="fa-solid fa-headset"></i>
       </button>
 
-      <button class="navBtn" onclick="logout()">
+      <!-- =========================================================
+           PROFILE LINK
+           Shows the signed-in user's avatar/name before Logout.
+      ========================================================== -->
+      <a class="navProfile" id="navProfile" href="profile.html" title="Open profile" aria-label="Open profile">
+        <span class="navProfileAvatar" id="navProfileAvatar">U</span>
+      </a>
+
+      <!-- Logout is kept after the profile control. -->
+      <button class="navBtn" onclick="logout()" title="Logout" aria-label="Logout">
         <i class="fa-solid fa-right-from-bracket"></i>
       </button>
-      <buton class="navBtn2">
-        <a href="profile.html" color="white">Profile</a>
-      </buton>
     </div>
 
     <div class="content">
@@ -118,5 +124,39 @@
       }
     });
   </script>
+
+  <!-- =========================================================
+       FUNDING MODAL
+       Shows a dedicated wallet funding account and transfer details.
+  ========================================================== -->
+  <div class="funding-modal" id="fundingModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="fundingTitle">
+      <button type="button" class="funding-close" onclick="closeFundingModal()" aria-label="Close">×</button>
+      <div class="funding-icon"><i class="fa-solid fa-building-columns"></i></div>
+      <p class="funding-eyebrow">FUND YOUR WALLET</p>
+      <h2 id="fundingTitle">Make a transfer</h2>
+      <p class="funding-description">Transfer money to the account below to add funds to your SUWA DATA wallet.</p>
+
+      <div class="funding-account">
+        <span>Bank Name</span>
+        <strong>SUWA DATA</strong>
+
+        <span>Account Number</span>
+        <div class="funding-account-row">
+          <strong id="fundingAccountNumber">1000000000</strong>
+          <button type="button" id="copyFundingAccount" onclick="copyFundingAccount()">Copy</button>
+        </div>
+
+        <span>Account Name</span>
+        <strong id="fundingAccountName">SUWA DATA User</strong>
+      </div>
+
+      <label class="funding-label" for="fundingAmount">Amount transferred</label>
+      <input class="funding-input" id="fundingAmount" type="number" min="1" step="0.01" placeholder="Enter amount">
+
+      <button type="button" class="funding-confirm" onclick="confirmWalletFunding()">I Have Made the Transfer</button>
+      <p class="funding-note">Your transfer may take a few minutes to be verified.</p>
+    </div>
+  </div>
 </body>
 </html>

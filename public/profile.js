@@ -121,6 +121,9 @@ async function loadProfile(firebaseUser) {
         profile = { ...profile, ...snap.data() };
         profile.name = profile.fullName || firebaseUser.displayName || profile.name;
         profile.photoURL = profile.photoURL || firebaseUser.photoURL || "";
+        const phone = String(profile.phone || "").replace(/\D/g, "");
+        profile.phone = phone;
+        profile.accountNumber = phone || profile.accountNumber;
       }
     } catch (error) {
       console.warn("Unable to load Firestore profile:", error);
@@ -132,7 +135,12 @@ async function loadProfile(firebaseUser) {
   setText("fullname", profile.name);
   setText("userEmail", profile.email);
   setText("userPhone", profile.phone);
-  setText("accountNumber", profile.accountNumber || profile.phone || "Not available");
+  const displayAccountNumber = String(profile.accountNumber || profile.phone || "").replace(/\D/g, "");
+  const formattedAccountNumber = displayAccountNumber.startsWith("0")
+    ? displayAccountNumber.slice(1)
+    : displayAccountNumber;
+
+  setText("accountNumber", /^0+$/.test(formattedAccountNumber) ? "Not available" : formattedAccountNumber);
   setText("memberSince", formatMemberSince(profile.createdAt));
   setAvatar(profile.photoURL, profile.name);
 

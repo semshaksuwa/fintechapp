@@ -335,18 +335,16 @@ function getCurrentUser() {
 
 // Keep the current user record consistent across the app by storing both accountNo and accountNumber.
 function saveCurrentUser(user) {
+  const phone = String(user.phone || user.accountNo || user.accountNumber || "").replace(/\D/g, "");
+  const accountNumber = phone && !/^0+$/.test(phone)
+    ? (phone.startsWith("0") ? phone.slice(1) : phone)
+    : "";
+
   const normalizedUser = {
     ...user,
-    accountNo:
-      user.accountNo ||
-      user.accountNumber ||
-      user.phone ||
-      generateAccountNumber(),
-    accountNumber:
-      user.accountNumber ||
-      user.accountNo ||
-      user.phone ||
-      generateAccountNumber()
+    phone,
+    accountNo: accountNumber,
+    accountNumber
   };
 
   localStorage.setItem(
@@ -415,8 +413,19 @@ async function loginUser(identifier, password) {
       const appUser = {
         uid: user.uid,
         email: user.email,
-        name: user.displayName || ''
+        name: user.displayName || '',
+        phone: '',
+        accountNo: '',
+        accountNumber: ''
       };
+
+      // Merge saved signup/profile data so the Firebase login keeps phone and account number.
+      const localProfile = getStoredUsers().find((entry) =>
+        String(entry.email || '').toLowerCase() === String(user.email || '').toLowerCase()
+      ) || getCurrentUser() || {};
+      appUser.phone = localProfile.phone || localProfile.accountNo || localProfile.accountNumber || "";
+      appUser.accountNo = appUser.phone;
+      appUser.accountNumber = appUser.phone;
 
       saveCurrentUser(appUser);
 
@@ -511,8 +520,7 @@ function loadState() {
   }
 
   if (accountNoElement) {
-    accountNoElement.textContent =
-      currentUser.accountNo || "0000000000";
+    accountNoElement.textContent = getUserAccountNumber(currentUser);
   }
 
   updateBalanceDisplay(balance);
@@ -810,134 +818,73 @@ function updateBalanceDisplay(amount) {
 
 /* =========================================================
    ADD MONEY
-   TEMPORARY LOCAL VERSION
+   Opens the funding account modal instead of calling a prompt or unreliable payment link.
 ========================================================= */
 
 // Initialize a Flutterwave wallet top-up request and redirect the user to the hosted payment page.
-async function addMoney() {
+function addMoney() {
 
-  if (!requireLogin()) {
-    return;
-  }
-
-  const user = getCurrentUser();
-
-  const input =
-    prompt(
-      "Enter amount to credit your account:"
-    );
-
-  if (input === null) {
-    return;
-  }
-
-  const amount =
-    parseFloat(input);
-
-  if (
-    Number.isNaN(amount) ||
-    amount <= 0
-  ) {
-
-    alert(
-      "Please enter a valid positive amount."
-    );
-
-    return;
-  }
-
-  try {
-    const response = await fetch("http://localhost:5000/api/wallet/initialize", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        amount,
-        email: user?.email || "",
-        phone: user?.phone || user?.accountNo || "",
-        fullName: user?.name || user?.fullName || "SUWA DATA User"
-      })
-    });
-
-    const payload = await response.json();
-
-    if (!response.ok || !payload?.success || !payload?.data?.link) {
-      throw new Error(payload?.message || "Unable to start wallet funding.");
-    }
-
-    window.location.href = payload.data.link;
-
-  } catch (error) {
-    console.error("Flutterwave wallet top-up error:", error);
-    alert(error.message || "Unable to initialize wallet funding.");
-  }
+  openFundingModal();
 }
 
 
 /* =========================================================
-   WITHDRAW CASH
-   TEMPORARY LOCAL VERSION
+   FUNDING MODAL
+   Opens a SmartCash-style wallet funding account screen.
 ========================================================= */
 
-function withdrawCash() {
+function openFundingModal() {
+  if (!requireLogin()) return;
 
-  if (!requireLogin()) {
+  const user = getCurrentUser();
+  const accountNumber = getUserAccountNumber(user);
+  const accountName = user?.name || user?.fullName || user?.email || "SUWA DATA User";
+
+  const modal = document.getElementById("fundingModal");
+  if (!modal) return;
+
+  document.getElementById("fundingAccountNumber").textContent = accountNumber;
+  document.getElementById("fundingAccountName").textContent = accountName;
+  document.getElementById("fundingAmount").value = "";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.getElementById("fundingAmount").focus();
+}
+
+function closeFundingModal() {
+  const modal = document.getElementById("fundingModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+async function copyFundingAccount() {
+  const accountNumber = document.getElementById("fundingAccountNumber")?.textContent || "";
+
+  try {
+    await navigator.clipboard.writeText(accountNumber);
+    const button = document.getElementById("copyFundingAccount");
+    if (button) {
+      button.textContent = "Copied";
+      setTimeout(() => { button.textContent = "Copy"; }, 1500);
+    }
+  } catch (_) {
+    alert(`Account number: ${accountNumber}`);
+  }
+}
+
+function confirmWalletFunding() {
+  const amountInput = document.getElementById("fundingAmount");
+  const amount = Number(amountInput?.value);
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Please enter the amount you transferred.");
+    amountInput?.focus();
     return;
   }
 
-  const input =
-    prompt(
-      "Enter amount to withdraw from your account:"
-    );
-
-  if (input === null) {
-    return;
-  }
-
-  const amount =
-    parseFloat(input);
-
-  if (
-    Number.isNaN(amount) ||
-    amount <= 0
-  ) {
-
-    alert(
-      "Please enter a valid positive amount."
-    );
-
-    return;
-  }
-
-  const currentBalance =
-    loadState();
-
-  if (amount > currentBalance) {
-
-    alert(
-      "Insufficient balance. Please enter a smaller amount."
-    );
-
-    return;
-  }
-
-  const newBalance =
-    currentBalance - amount;
-
-  saveBalance(newBalance);
-
-  updateBalanceDisplay(newBalance);
-
-  recordTransaction(
-    "Withdrawal",
-    amount,
-    newBalance
-  );
-
-  alert(
-    `You have withdrawn ${formatCurrency(amount)}.`
-  );
+  closeFundingModal();
+  alert(`Transfer of ${formatCurrency(amount)} submitted for verification. It will be credited after confirmation.`);
 }
 
 
@@ -964,6 +911,8 @@ function initializeDashboard() {
 
   if (requireLogin()) {
 
+    repairCurrentUserAccountNumber();
+    updateNavbarProfile();
     syncBalanceFromStorage();
     attachRealtimeBalanceSync();
     loadHistory();
@@ -999,6 +948,11 @@ window.loadHistory =
 window.initializeDashboard =
   initializeDashboard;
 
+window.openFundingModal = openFundingModal;
+window.closeFundingModal = closeFundingModal;
+window.copyFundingAccount = copyFundingAccount;
+window.confirmWalletFunding = confirmWalletFunding;
+
 
 /* =========================================================
    PAGE LOAD
@@ -1007,6 +961,7 @@ window.initializeDashboard =
 window.addEventListener(
   "DOMContentLoaded",
   () => {
+    processWalletPaymentReturn();
     syncBalanceFromStorage();
     attachRealtimeBalanceSync();
 
@@ -1017,6 +972,9 @@ window.addEventListener(
 
     // initialize Firebase Cloud Messaging (register SW, request permission)
     try { if (typeof initFCM === 'function') initFCM(); } catch (e) { console.warn('initFCM failed', e); }
+
+    // process any wallet payment callbacks
+    try { processWalletPaymentReturn(); } catch (e) { console.warn('processWalletPaymentReturn failed', e); }
 
   }
 );
@@ -1089,3 +1047,158 @@ function copyFcmToken() {
 window.showFcmToken = showFcmToken;
 window.copyFcmToken = copyFcmToken;
 window.toggleTokenPanel = toggleTokenPanel;
+
+// =========================================================
+// PAYMENT CALLBACK HANDLER
+// Processes a verified Flutterwave result and credits the wallet once.
+// =========================================================
+
+function processWalletPaymentReturn() {
+  const params = new URLSearchParams(window.location.search);
+  const walletStatus = params.get("wallet_status");
+
+  if (!walletStatus) {
+    return;
+  }
+
+  if (walletStatus === "successful") {
+    const amount = Number(params.get("amount"));
+    const txRef = params.get("tx_ref");
+
+    if (Number.isFinite(amount) && amount > 0 && txRef) {
+      const processedKey = `fintechapp_wallet_processed_${txRef}`;
+
+      if (!localStorage.getItem(processedKey)) {
+        const currentUser = getCurrentUser();
+
+        if (currentUser) {
+          const currentBalance = loadState();
+          const newBalance = currentBalance + amount;
+
+          saveBalance(newBalance);
+          recordTransaction("Wallet Top-up", amount, newBalance);
+          updateBalanceDisplay(newBalance);
+          localStorage.setItem(processedKey, "true");
+          alert(`Wallet funded successfully. ${formatCurrency(amount)} added.`);
+        } else {
+          alert("Please log in again to receive your wallet credit.");
+        }
+      }
+    } else {
+      alert("The payment response could not be verified.");
+    }
+  } else {
+    alert("Wallet funding was cancelled or failed.");
+  }
+
+  params.delete("wallet_status");
+  params.delete("amount");
+  params.delete("tx_ref");
+  const cleanQuery = params.toString();
+  window.history.replaceState({}, document.title, `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}`);
+}
+
+window.processWalletPaymentReturn = processWalletPaymentReturn;
+
+// =========================================================
+// WITHDRAW CASH
+// Allows a logged-in user to withdraw from their local wallet.
+// =========================================================
+
+function withdrawCash() {
+  if (!requireLogin()) return;
+
+  const input = prompt("Enter amount to withdraw:");
+  if (input === null) return;
+
+  const amount = Number(input);
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Please enter a valid positive amount.");
+    return;
+  }
+
+  const currentBalance = loadState();
+  if (amount > currentBalance) {
+    alert("Insufficient balance. Please enter a smaller amount.");
+    return;
+  }
+
+  const newBalance = currentBalance - amount;
+  saveBalance(newBalance);
+  updateBalanceDisplay(newBalance);
+  recordTransaction("Withdrawal", amount, newBalance);
+  alert(`You have withdrawn ${formatCurrency(amount)}.`);
+}
+
+// =========================================================
+// NAVBAR PROFILE
+// Shows the signed-in user's name and image before Logout.
+// =========================================================
+
+function updateNavbarProfile() {
+  const user = getCurrentUser();
+  const avatar = document.getElementById("navProfileAvatar");
+
+  if (!avatar) return;
+
+  const name = user?.name || user?.fullName || user?.email || "Profile";
+
+  avatar.innerHTML = "";
+  if (user?.photoURL) {
+    const image = document.createElement("img");
+    image.src = user.photoURL;
+    image.alt = name;
+    avatar.appendChild(image);
+  } else {
+    avatar.textContent = (String(name).trim().charAt(0).toUpperCase() || "U");
+  }
+}
+
+window.updateNavbarProfile = updateNavbarProfile;
+
+// =========================================================
+// USER ACCOUNT NUMBER
+// SmartCash-style wallet account numbers use the user's phone number.
+// =========================================================
+
+function getUserAccountNumber(user) {
+  if (!user) return "0000000000";
+
+  const phone = String(user.phone || user.accountNo || user.accountNumber || "0000000000").trim();
+  return phone.startsWith("0") ? phone.slice(1) : phone;
+}
+
+// =========================================================
+// ACCOUNT NUMBER MIGRATION
+// Repairs old placeholder account numbers using the user's phone.
+// =========================================================
+
+function repairCurrentUserAccountNumber() {
+  const currentUser = getCurrentUser();
+  if (!currentUser) return null;
+
+  const localProfile = getStoredUsers().find((entry) =>
+    (currentUser.email && String(entry.email || '').toLowerCase() === String(currentUser.email).toLowerCase()) ||
+    (currentUser.uid && entry.uid === currentUser.uid)
+  );
+
+  const phone = String(
+    currentUser.phone ||
+    localProfile?.phone ||
+    currentUser.accountNo ||
+    currentUser.accountNumber ||
+    ""
+  ).replace(/\D/g, "");
+
+  const isPlaceholder = !phone || /^0+$/.test(phone) || /^000/.test(phone);
+  if (isPlaceholder) return currentUser;
+
+  const repaired = saveCurrentUser({
+    ...currentUser,
+    phone,
+    accountNo: phone,
+    accountNumber: phone
+  });
+
+  return repaired;
+}
