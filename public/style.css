@@ -768,12 +768,65 @@ select.service-input {
   .service-action {
     width: 100%;
   }
+
+  .more-services {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: start;
+    justify-content: stretch;
+    gap: 8px;
+    min-height: 118px;
+    padding: 12px 8px;
+  }
+
+  .more-services .service-action {
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .more-services .service-icon {
+    width: 52px;
+    height: 52px;
+  }
 }
 
 @media (max-width: 480px) {
   .recharge-services { padding: 14px 6px; }
   .service-action { min-width: 72px; font-size: 12px; }
   .service-icon { width: 54px; height: 54px; }
+}
+
+@media (max-width: 360px) {
+  .logo h1 {
+    max-width: 110px;
+    font-size: 14px;
+  }
+
+  .header .navBtn {
+    width: 34px;
+    height: 34px;
+  }
+
+  .navProfileAvatar {
+    width: 30px;
+    height: 30px;
+  }
+
+  .recharge-services {
+    gap: 4px;
+  }
+
+  .service-action {
+    min-width: 0;
+    font-size: 11px;
+  }
+
+  .service-icon {
+    width: 46px;
+    height: 46px;
+    font-size: 18px;
+  }
 }
 
 /* =========================================================
@@ -961,12 +1014,14 @@ button, input, select, textarea, a {
   }
 
   .service-action {
-    min-width: 58px;
+    min-width: 0;
+    font-size: 11px;
   }
 
   .service-icon {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
+    font-size: 18px;
   }
 }
 
@@ -1146,4 +1201,151 @@ button, input, select, textarea, a {
   font-size: 15px;
   font-weight: 800;
   cursor: pointer;
+}
+
+/* =========================================================
+   DATA PURCHASE REDESIGN
+========================================================= */
+.data-purchase-details {
+  gap: 14px;
+  padding: 18px;
+}
+
+.data-section-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.data-section-heading .detail-label {
+  width: auto;
+  margin: 0;
+}
+
+.plan-status,
+.profit-note {
+  color: #6672b0;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.profit-note {
+  border-radius: 999px;
+  background: #eef2ff;
+  padding: 6px 9px;
+}
+
+.network-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.network-tab {
+  min-width: 0;
+  border: 1px solid #dce1f1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #6672b0;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.network-tab.active {
+  border-color: #1f3bb3;
+  background: #1f3bb3;
+  color: #ffffff;
+  box-shadow: 0 8px 16px rgba(31, 59, 179, 0.18);
+}
+
+.data-plan-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: 100%;
+  margin-top: 10px;
+}
+
+.data-plan-card {
+  min-width: 0;
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid #dfe4f2;
+  border-radius: 16px;
+  background: #ffffff;
+  color: #172b4d;
+  text-align: left;
+  padding: 14px;
+  cursor: pointer;
+  transition: 0.18s ease;
+}
+
+.data-plan-card:hover,
+.data-plan-card.selected {
+  border-color: #1f3bb3;
+  background: #f4f7ff;
+  transform: translateY(-2px);
+  box-shadow: 0 10px 22px rgba(31, 59, 179, 0.12);
+}
+
+.plan-size {
+  max-width: 100%;
+  color: #1f3bb3;
+  font-size: 16px;
+  font-weight: 900;
+  line-height: 1.15;
+}
+
+.plan-validity,
+.plan-wholesale {
+  color: #7a8299;
+  font-size: 11px;
+}
+
+.plan-price {
+  color: #111b4a;
+  font-size: 17px;
+}
+
+.plan-load-error {
+  grid-column: 1 / -1;
+  padding: 18px;
+  border-radius: 12px;
+  background: #fff4f4;
+  color: #b02a37;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .data-purchase-details {
+    padding: 14px;
+  }
+
+  .network-tabs {
+    gap: 5px;
+  }
+
+  .network-tab {
+    padding-inline: 4px;
+    font-size: 12px;
+  }
+
+  .data-plan-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .data-plan-card {
+    min-height: 112px;
+    padding: 11px;
+  }
+
+  .plan-size {
+    font-size: 14px;
+  }
 }

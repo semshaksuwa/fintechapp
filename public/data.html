@@ -88,124 +88,36 @@
 
 
           <!-- FORM -->
-          <div class="balance-details">
+          <div class="balance-details data-purchase-details">
 
-            <!-- NETWORK -->
-            <label
-              for="network"
-              class="detail-label"
-            >
-              Network
-            </label>
-
-            <select
-              id="network"
-              class="service-input"
-            >
-
-              <option value="">
-                Select Network
-              </option>
-
-              <option value="MTN">
-                MTN
-              </option>
-
-              <option value="AIRTEL">
-                Airtel
-              </option>
-
-              <option value="GLO">
-                Glo
-              </option>
-
-              <option value="9MOBILE">
-                9mobile
-              </option>
-
-            </select>
-
-
-            <!-- PHONE NUMBER -->
-            <label
-              for="phoneNumber"
-              class="detail-label"
-            >
-              Phone Number
-            </label>
-
-            <input
-              type="tel"
-              id="phoneNumber"
-              class="service-input"
-              placeholder="e.g 08122"
-              maxlength="11"
-              inputmode="numeric"
-            >
-
-
-            <!-- AMOUNT -->
-            <label
-              for="dataAmount"
-              class="detail-label"
-            >
-              Amount
-            </label>
-
-            <input
-              type="number"
-              id="dataAmount"
-              class="service-input"
-              placeholder="Enter amount"
-              min="50"
-              step="50"
-            >
-
-
-            <!-- QUICK AMOUNTS -->
-            <div class="quick-amounts">
-
-              <button
-                type="button"
-                class="quick-btn"
-                onclick="setDataAmount(100)"
-              >
-                ₦100
-              </button>
-
-              <button
-                type="button"
-                class="quick-btn"
-                onclick="setDataAmount(200)"
-              >
-                ₦200
-              </button>
-
-              <button
-                type="button"
-                class="quick-btn"
-                onclick="setDataAmount(500)"
-              >
-                ₦500
-              </button>
-
-              <button
-                type="button"
-                class="quick-btn"
-                onclick="setDataAmount(1000)"
-              >
-                ₦1,000
-              </button>
-
-              <button
-                type="button"
-                class="quick-btn"
-                onclick="setAirtimeAmount(2000)"
-              >
-                ₦2,000
-              </button>
-
+            <div class="data-section-heading">
+              <span class="detail-label">Choose network</span>
+              <span id="planStatus" class="plan-status">Loading plans...</span>
             </div>
+
+            <div class="network-tabs" role="tablist" aria-label="Mobile network">
+              <button type="button" class="network-tab active" data-network="MTN" role="tab" aria-selected="true">MTN</button>
+              <button type="button" class="network-tab" data-network="AIRTEL" role="tab" aria-selected="false">Airtel</button>
+              <button type="button" class="network-tab" data-network="GLO" role="tab" aria-selected="false">Glo</button>
+              <button type="button" class="network-tab" data-network="9MOBILE" role="tab" aria-selected="false">9mobile</button>
+            </div>
+
+            <div>
+              <label for="phoneNumber" class="detail-label">Phone number</label>
+              <input type="tel" id="phoneNumber" class="service-input" placeholder="e.g. 08012345678" maxlength="11" inputmode="numeric">
+            </div>
+
+            <div>
+              <div class="data-section-heading">
+                <label class="detail-label">Select data plan</label>
+                <span class="profit-note">₦60 added profit</span>
+              </div>
+              <div id="dataPlanGrid" class="data-plan-grid" aria-live="polite"></div>
+            </div>
+
+            <input type="hidden" id="dataAmount">
+            <input type="hidden" id="network">
+            <input type="hidden" id="selectedPlan">
 
           </div>
 
@@ -313,130 +225,199 @@
 
 
     /* ===============================
-       SET QUICK AMOUNT
+       DATA PLAN RENDERING AND PURCHASE
     =============================== */
 
-    window.setDataAmount = function (amount) {
+    let selectedNetwork = "MTN";
+    let livePlans = [];
 
-      const input =
-        document.getElementById(
-          "dataAmount"
-        );
+    function formatNaira(amount) {
+      return `₦${Number(amount).toLocaleString("en-NG", {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 2
+      })}`;
+    }
 
-      input.value = amount;
+    async function loadDataPlans() {
+      const status = document.getElementById("planStatus");
+      const grid = document.getElementById("dataPlanGrid");
 
-    };
+      status.textContent = "Loading plans...";
 
+      try {
+        const response = await fetch("/api/data/plans");
+        const result = await response.json();
 
-    /* ===============================
-       BACK BUTTON
-    =============================== */
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Unable to load data plans.");
+        }
+
+        livePlans = result.plans || [];
+        status.textContent = `${livePlans.length} live plans`;
+        renderPlans();
+      } catch (error) {
+        status.textContent = "Unavailable";
+        grid.innerHTML = `<p class="plan-load-error">${error.message}</p>`;
+      }
+    }
+
+    function renderPlans() {
+      const grid = document.getElementById("dataPlanGrid");
+      const status = document.getElementById("planStatus");
+
+      const networkPlans = livePlans.filter((plan) =>
+        String(plan.network || "").toUpperCase() === selectedNetwork
+      );
+
+      if (!networkPlans.length) {
+        grid.innerHTML = '<p class="plan-load-error">No live plans available for this network.</p>';
+        status.textContent = "No plans";
+        return;
+      }
+
+      status.textContent = `${networkPlans.length} live plans`;
+      grid.innerHTML = networkPlans.map((plan) => {
+        const wholesalePrice = Number(plan.price || 0);
+        const customerPrice = wholesalePrice + 60;
+        const planId = Number(plan.plan_id || plan.plan || plan.id);
+        const dataSize = plan.data_size || plan.plan_name || "Data Plan";
+        const validity = plan.validity || "Valid for 30 days";
+
+        return `
+          <button type="button" class="data-plan-card" data-plan="${planId}" data-price="${customerPrice}" data-size="${String(dataSize).replace(/"/g, '&quot;')}">
+            <span class="plan-size">${dataSize}</span>
+            <span class="plan-validity">${validity}</span>
+            <strong class="plan-price">${formatNaira(customerPrice)}</strong>
+            <span class="plan-wholesale">Provider ${formatNaira(wholesalePrice)}</span>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".data-plan-card").forEach((button) => {
+        button.addEventListener("click", () => {
+          grid.querySelectorAll(".data-plan-card").forEach((item) => item.classList.remove("selected"));
+          button.classList.add("selected");
+          document.getElementById("selectedPlan").value = button.dataset.plan;
+          document.getElementById("dataAmount").value = button.dataset.price;
+        });
+      });
+    }
+
+    document.querySelectorAll(".network-tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        document.querySelectorAll(".network-tab").forEach((item) => {
+          item.classList.remove("active");
+          item.setAttribute("aria-selected", "false");
+        });
+        tab.classList.add("active");
+        tab.setAttribute("aria-selected", "true");
+        selectedNetwork = tab.dataset.network;
+        document.getElementById("network").value = selectedNetwork;
+        document.getElementById("selectedPlan").value = "";
+        document.getElementById("dataAmount").value = "";
+        renderPlans();
+      });
+    });
+
+    window.setDataAmount = function () {};
 
     window.goBack = function () {
-
-      window.location.href =
-        "index.html";
-
+      window.location.href = "index.html";
     };
 
-
-    /* ===============================
-       BUY AIRTIME
-    =============================== */
-
-    window.buyData= function () {
-
-      const network =
-        document.getElementById(
-          "network"
-        ).value;
-
-      const phoneNumber =
-        document.getElementById(
-          "phoneNumber"
-        ).value.trim();
-
-      const amount =
-        parseFloat(
-          document.getElementById(
-            "dataAmount"
-          ).value
-        );
-
-      const message =
-        document.getElementById(
-          "dataMessage"
-        );
-
+    window.buyData = async function () {
+      const phone = document.getElementById("phoneNumber").value.trim();
+      const network = selectedNetwork;
+      const plan = Number(document.getElementById("selectedPlan").value);
+      const customerPrice = Number(document.getElementById("dataAmount").value);
+      const message = document.getElementById("airtimeMessage");
 
       message.textContent = "";
+      message.style.color = "#b02a37";
 
-
-      /* NETWORK */
-
-      if (!network) {
-
-        message.textContent =
-          "Please select a network.";
-
+      if (!/^0\d{10}$/.test(phone)) {
+        message.textContent = "Please enter a valid 11-digit Nigerian phone number.";
         return;
-
+      }
+      if (!plan || !customerPrice) {
+        message.textContent = "Please select a data plan.";
+        return;
       }
 
+      const balanceKey = `fintechapp_balance_${getAccountKey()}`;
+      const historyKey = `fintechapp_history_${getAccountKey()}`;
+      const currentBalance = Number(localStorage.getItem(balanceKey) || 0);
 
-      /* PHONE NUMBER */
-
-      if (
-        !/^0\d{10}$/.test(phoneNumber)
-      ) {
-
-        message.textContent =
-          "Please enter a valid 11-digit Nigerian phone number.";
-
+      if (!Number.isFinite(currentBalance) || currentBalance < customerPrice) {
+        message.textContent = `Insufficient wallet balance. You need ${formatNaira(customerPrice)}.`;
         return;
-
       }
 
+      const button = document.querySelector(".balance-actions .btn.primary");
+      button.disabled = true;
+      button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
 
-      /* AMOUNT */
+      try {
+        const response = await fetch("/api/data/purchase", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone, network, plan })
+        });
 
-      if (
-        Number.isNaN(amount) ||
-        amount < 50
-      ) {
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || "Data purchase failed.");
+        }
 
-        message.textContent =
-          "Minimum  amount is ₦50.";
+        message.style.color = "#198754";
+        message.textContent = `${network} data plan purchased successfully for ${phone}.`;
 
-        return;
+        const balanceElement = document.getElementById("amount");
+        const currentBalance = Number(localStorage.getItem(`fintechapp_balance_${getAccountKey()}`) || 0);
+        const authorityPrice = Number(result.customerPrice || customerPrice);
+        const processedKey = `fintechapp_wallet_processed_${result.reference}`;
 
+        if (!localStorage.getItem(processedKey)) {
+          const latestBalance = Number(localStorage.getItem(balanceKey) || 0);
+          const newBalance = latestBalance - authorityPrice;
+
+          if (newBalance < 0) {
+            throw new Error("Insufficient wallet balance.");
+          }
+
+          localStorage.setItem(balanceKey, newBalance.toFixed(2));
+          localStorage.setItem(processedKey, "true");
+
+          const history = JSON.parse(localStorage.getItem(historyKey) || "[]");
+          history.unshift({
+            id: result.reference,
+            type: `${network} Data Purchase`,
+            amount: authorityPrice.toFixed(2),
+            date: new Date().toLocaleString(),
+            balanceAfter: newBalance.toFixed(2),
+            status: "SUCCESS",
+            dataSize: document.querySelector(".data-plan-card.selected")?.dataset.size || "Data bundle",
+            phone
+          });
+          localStorage.setItem(historyKey, JSON.stringify(history));
+
+          if (balanceElement) balanceElement.textContent = formatNaira(newBalance);
+        }
+      } catch (error) {
+        message.textContent = error.message || "Unable to purchase data.";
+      } finally {
+        button.disabled = false;
+        button.innerHTML = '<i class="fa-solid fa-mobile-screen-button"></i> Buy Data';
       }
-
-
-      /* SUCCESS FOR NOW */
-
-      message.style.color =
-        "#1f3bb3";
-
-      message.textContent =
-        `${network} data request for ${phoneNumber} — ₦${amount.toLocaleString(
-          "en-NG"
-        )} is ready to be processed.`;
-
-      console.log({
-
-        service: "data",
-
-        network,
-
-        phoneNumber,
-
-        amount
-
-      });
-
     };
 
+    function getAccountKey() {
+      const currentUser = JSON.parse(localStorage.getItem("fintechapp_current_user") || "null");
+      return currentUser?.accountNo || currentUser?.accountNumber || currentUser?.phone || "guest";
+    }
+
+    document.getElementById("network").value = selectedNetwork;
+    loadDataPlans();
   </script>
 
   <script type="module" src="airtime.js"></script>

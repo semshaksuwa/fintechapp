@@ -132,28 +132,16 @@
       <button type="button" class="funding-close" onclick="closeFundingModal()" aria-label="Close">×</button>
       <div class="funding-icon"><i class="fa-solid fa-building-columns"></i></div>
       <p class="funding-eyebrow">FUND YOUR WALLET</p>
-      <h2 id="fundingTitle">Make a transfer</h2>
-      <p class="funding-description">Transfer money to the account below to add funds to your SUWA DATA wallet.</p>
+      <h2 id="fundingTitle">Choose a funding method</h2>
+      <p class="funding-description">Fund your wallet with a card or submit a manual transfer for verification.</p>
 
-      <div class="funding-account">
-        <span>Bank Name</span>
-        <strong>SUWA DATA</strong>
-
-        <span>Account Number</span>
-        <div class="funding-account-row">
-          <strong id="fundingAccountNumber">1000000000</strong>
-          <button type="button" id="copyFundingAccount" onclick="copyFundingAccount()">Copy</button>
-        </div>
-
-        <span>Account Name</span>
-        <strong id="fundingAccountName">SUWA DATA User</strong>
-      </div>
-
-      <label class="funding-label" for="fundingAmount">Amount transferred</label>
-      <input class="funding-input" id="fundingAmount" type="number" min="1" step="0.01" placeholder="Enter amount">
-
-      <button type="button" class="funding-confirm" onclick="confirmWalletFunding()">I Have Made the Transfer</button>
-      <p class="funding-note">Your transfer may take a few minutes to be verified.</p>
+      <button type="button" class="funding-confirm" onclick="openCardFundingModal()">
+        <i class="fa-solid fa-credit-card"></i>&nbsp; Pay by Card
+      </button>
+      <button type="button" class="funding-confirm" onclick="openManualFundingModal()" style="background:#eef2ff;color:#1f3bb3">
+        <i class="fa-solid fa-building-columns"></i>&nbsp; Manual Transfer
+      </button>
+      <p class="funding-note">Card payments are verified automatically. Manual transfers require verification.</p>
     </div>
   </div>
 
@@ -174,6 +162,82 @@
 
       <button type="button" class="funding-confirm" onclick="confirmInvestment()">Confirm Investment</button>
       <p class="funding-note">Please confirm the amount before continuing.</p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       DIRECT CARD PAYMENT MODAL
+  ========================================================== -->
+  <div class="funding-modal" id="cardFundingModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="cardFundingTitle">
+      <button type="button" class="funding-close" onclick="closeCardFundingModal()" aria-label="Close">×</button>
+      <div class="funding-icon"><i class="fa-solid fa-credit-card"></i></div>
+      <p class="funding-eyebrow">TEST CARD PAYMENT</p>
+      <h2 id="cardFundingTitle">Fund wallet by card</h2>
+
+      <label class="funding-label" for="cardFundingAmount">Amount (NGN)</label>
+      <input class="funding-input" id="cardFundingAmount" type="number" min="100" step="100" placeholder="Amount">
+      <label class="funding-label" for="cardNumber">Card number</label>
+      <input class="funding-input" id="cardNumber" inputmode="numeric" autocomplete="off" placeholder="Test card number">
+      <label class="funding-label" for="cardCvv">CVV</label>
+      <input class="funding-input" id="cardCvv" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="CVV">
+      <label class="funding-label" for="cardExpiryMonth">Expiry month</label>
+      <input class="funding-input" id="cardExpiryMonth" inputmode="numeric" maxlength="2" placeholder="MM">
+      <label class="funding-label" for="cardExpiryYear">Expiry year</label>
+      <input class="funding-input" id="cardExpiryYear" inputmode="numeric" maxlength="2" placeholder="YY">
+      <label class="funding-label" for="cardPin">PIN (if required)</label>
+      <input class="funding-input" id="cardPin" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="Card PIN">
+
+      <button type="button" class="funding-confirm" onclick="submitCardFunding()">Charge Card</button>
+      <p class="funding-note">Use Flutterwave sandbox credentials and test cards only.</p>
+    </div>
+  </div>
+
+  <div class="funding-modal" id="cardOtpModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="cardOtpTitle">
+      <button type="button" class="funding-close" onclick="closeCardOtpModal()" aria-label="Close">×</button>
+      <div class="funding-icon"><i class="fa-solid fa-key"></i></div>
+      <p class="funding-eyebrow">CARD VERIFICATION</p>
+      <h2 id="cardOtpTitle">Enter OTP</h2>
+      <p id="cardOtpDescription" class="funding-description">Enter the OTP sent by your bank.</p>
+      <label class="funding-label" for="cardOtp">OTP</label>
+      <input class="funding-input" id="cardOtp" inputmode="numeric" autocomplete="one-time-code" placeholder="Enter OTP">
+      <button type="button" class="funding-confirm" onclick="submitCardOtp()">Validate OTP</button>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       MANUAL BANK TRANSFER MODAL
+       For users to submit their bank transfer details.
+  ========================================================== -->
+  <div class="funding-modal" id="manualFundingModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="manualFundingTitle">
+      <button type="button" class="funding-close" onclick="closeManualFundingModal()" aria-label="Close">×</button>
+      <div class="funding-icon"><i class="fa-solid fa-building-columns"></i></div>
+      <p class="funding-eyebrow">MANUAL TRANSFER</p>
+      <h2 id="manualFundingTitle">Make a bank transfer</h2>
+      <p class="funding-description">Enter the transferred amount below. Your wallet will be credited immediately.</p>
+
+      <div class="funding-account">
+        <span>Bank Name</span>
+        <strong>SUWA DATA</strong>
+        <span>Account Number</span>
+        <div class="funding-account-row">
+          <strong id="fundingAccountNumber">1000000000</strong>
+          <button type="button" id="copyFundingAccount" onclick="copyFundingAccount()">Copy</button>
+        </div>
+        <span>Account Name</span>
+        <strong id="fundingAccountName">SUWA DATA User</strong>
+      </div>
+
+      <label class="funding-label" for="manualFundingAmount">Amount transferred (NGN)</label>
+      <input class="funding-input" id="manualFundingAmount" type="number" min="100" step="100" placeholder="Enter amount">
+
+      <label class="funding-label" for="manualTransferReference">Transfer reference or sender name</label>
+      <input class="funding-input" id="manualTransferReference" type="text" maxlength="80" placeholder="Optional but recommended">
+
+      <button type="button" class="funding-confirm" onclick="submitManualFunding()">Credit Wallet Now</button>
+      <p class="funding-note">Both card and manual transfers credit the wallet immediately after submission.</p>
     </div>
   </div>
 </body>

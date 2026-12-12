@@ -878,13 +878,59 @@ function confirmWalletFunding() {
   const amount = Number(amountInput?.value);
 
   if (!Number.isFinite(amount) || amount <= 0) {
-    alert("Please enter the amount you transferred.");
+    alert("Please enter a valid wallet funding amount.");
     amountInput?.focus();
     return;
   }
 
-  closeFundingModal();
-  alert(`Transfer of ${formatCurrency(amount)} submitted for verification. It will be credited after confirmation.`);
+  const user = getCurrentUser();
+  if (!user) {
+    requireLogin();
+    return;
+  }
+
+  const button = document.querySelector(".funding-confirm");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Opening secure payment...";
+  }
+
+  fetch("/api/wallet/initialize", {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      amount,
+      email: user.email,
+      phone: user.phone || user.accountNo || user.accountNumber,
+      fullName: user.name || user.fullName || user.email,
+      redirectUrl: `${window.location.origin}/api/flutterwave/callback`
+    })
+  })
+    .then(async (response) => {
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || "Unable to start Flutterwave payment.");
+      }
+
+      const paymentLink = result.data?.link;
+      if (!paymentLink) {
+        throw new Error("Flutterwave did not return a payment link.");
+      }
+
+      window.location.assign(paymentLink);
+    })
+    .catch((error) => {
+      console.error(error);
+      alert(error.message || "Unable to start wallet funding.");
+
+      if (button) {
+        button.disabled = false;
+        button.textContent = "Continue to Secure Payment";
+      }
+    });
 }
 
 
@@ -1005,9 +1051,17 @@ window.openFundingModal = openFundingModal;
 window.closeFundingModal = closeFundingModal;
 window.copyFundingAccount = copyFundingAccount;
 window.confirmWalletFunding = confirmWalletFunding;
+window.openCardFundingModal = openCardFundingModal;
+window.closeCardFundingModal = closeCardFundingModal;
+window.closeCardOtpModal = closeCardOtpModal;
+window.submitCardFunding = submitCardFunding;
+window.submitCardOtp = submitCardOtp;
 window.openInvestmentModal = openInvestmentModal;
 window.closeInvestmentModal = closeInvestmentModal;
 window.confirmInvestment = confirmInvestment;
+window.openManualFundingModal = openManualFundingModal;
+window.closeManualFundingModal = closeManualFundingModal;
+window.submitManualFunding = submitManualFunding;
 
 
 /* =========================================================
@@ -1197,4 +1251,283 @@ function repairCurrentUserAccountNumber() {
   });
 
   return repaired;
+}
+
+// =========================================================
+// CARD FUNDING MODAL
+// Implements browser-side card funding and OTP validation.
+// =========================================================
+
+let pendingCardFlwRef = "";
+let pendingCardTxRef = "";
+
+function openCardFundingModal() {
+  if (!requireLogin()) return;
+
+  closeFundingModal();
+  const modal = document.getElementById("cardFundingModal");
+  if (!modal) return;
+
+  document.getElementById("cardFundingAmount").value = "";
+  document.getElementById("cardNumber").value = "";
+  document.getElementById("cardCvv").value = "";
+  document.getElementById("cardExpiryMonth").value = "";
+  document.getElementById("cardExpiryYear").value = "";
+  document.getElementById("cardPin").value = "";
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function closeCardFundingModal() {
+  const modal = document.getElementById("cardFundingModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function closeCardOtpModal() {
+  const modal = document.getElementById("cardOtpModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function creditVerifiedWalletPayment(amount, txRef) {
+  const normalizedAmount = Number(amount);
+  if (!Number.isFinite(normalizedAmount) || normalizedAmount <= 0 || !txRef) return false;
+
+  const processedKey = `fintechapp_wallet_processed_${txRef}`;
+  if (localStorage.getItem(processedKey)) return true;
+
+  const currentUser = getCurrentUser();
+  if (!currentUser) {
+    alert("Please log in again before this payment can be credited.");
+    return false;
+  }
+
+  const newBalance = loadState() + normalizedAmount;
+  saveBalance(newBalance);
+  recordTransaction("Wallet Top-up", normalizedAmount, newBalance);
+  updateBalanceDisplay(newBalance);
+  localStorage.setItem(processedKey, "true");
+  alert(`Wallet funded successfully. ${formatCurrency(normalizedAmount)} added.`);
+  return true;
+}
+
+async function submitCardFunding() {
+  const user = getCurrentUser();
+  if (!user) {
+    requireLogin();
+    return;
+  }
+
+  const amount = Number(document.getElementById("cardFundingAmount")?.value);
+  const cardNumber = String(document.getElementById("cardNumber")?.value || "").replace(/\D/g, "");
+  const cvv = String(document.getElementById("cardCvv")?.value || "").replace(/\D/g, "");
+  const expiryMonth = document.getElementById("cardExpiryMonth")?.value;
+  const expiryYear = document.getElementById("cardExpiryYear")?.value;
+  const pin = String(document.getElementById("cardPin")?.value || "").replace(/\D/g, "");
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Enter a valid funding amount.");
+    return;
+  }
+  if (!cardNumber || !cvv || !expiryMonth || !expiryYear) {
+    alert("Complete all card details.");
+    return;
+  }
+
+  const button = document.querySelector("#cardFundingModal .funding-confirm");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Charging card...";
+  }
+
+  try {
+    const response = await fetch("/api/wallet/card-charge", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        amount,
+        email: user.email,
+        phone: user.phone || user.accountNo || user.accountNumber,
+        fullName: user.name || user.fullName || user.email,
+        cardNumber,
+        cvv,
+        expiryMonth,
+        expiryYear,
+        pin
+      })
+    });
+
+    const result = await response.json();
+
+    if (result.status === "otp_required") {
+      pendingCardFlwRef = result.flw_ref;
+      pendingCardTxRef = result.tx_ref;
+      document.getElementById("cardOtpDescription").textContent =
+        result.processor_response || "Enter the OTP sent to you.";
+
+      closeCardFundingModal();
+
+      const otpModal = document.getElementById("cardOtpModal");
+      otpModal.classList.add("open");
+      otpModal.setAttribute("aria-hidden", "false");
+      document.getElementById("cardOtp").focus();
+      return;
+    }
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "Card charge failed.");
+    }
+
+    creditVerifiedWalletPayment(result.amount, result.tx_ref);
+    closeCardFundingModal();
+
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "Unable to process card payment.");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Charge Card";
+    }
+  }
+}
+
+async function submitCardOtp() {
+  const otp = String(document.getElementById("cardOtp")?.value || "").trim();
+
+  if (!otp) {
+    alert("Enter the OTP.");
+    return;
+  }
+  if (!pendingCardFlwRef) {
+    alert("Payment reference missing. Please charge the card again.");
+    return;
+  }
+
+  const button = document.querySelector("#cardOtpModal .funding-confirm");
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Validating...";
+  }
+
+  try {
+    const response = await fetch("/api/wallet/card-charge/validate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        otp,
+        flw_ref: pendingCardFlwRef
+      })
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || !result.success) {
+      throw new Error(result.message || "OTP validation failed.");
+    }
+
+    creditVerifiedWalletPayment(
+      result.amount,
+      result.tx_ref || pendingCardTxRef
+    );
+
+    pendingCardFlwRef = "";
+    pendingCardTxRef = "";
+    closeCardOtpModal();
+
+  } catch (error) {
+    console.error(error);
+    alert(error.message || "Unable to validate OTP.");
+  } finally {
+    if (button) {
+      button.disabled = false;
+      button.textContent = "Validate OTP";
+    }
+  }
+}
+
+/* =========================================================
+   MANUAL FUNDING MODAL
+   For recording offline or manual wallet top-ups by the user.
+========================================================= */
+
+function openManualFundingModal() {
+  if (!requireLogin()) return;
+
+  closeFundingModal();
+
+  const modal = document.getElementById("manualFundingModal");
+  if (!modal) return;
+
+  const user = getCurrentUser();
+  document.getElementById("fundingAccountNumber").textContent = getUserAccountNumber(user);
+  document.getElementById("fundingAccountName").textContent =
+    user?.name || user?.fullName || user?.email || "SUWA DATA User";
+  document.getElementById("manualFundingAmount").value = "";
+  document.getElementById("manualTransferReference").value = "";
+
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+  document.getElementById("manualFundingAmount").focus();
+}
+
+function closeManualFundingModal() {
+  const modal = document.getElementById("manualFundingModal");
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function submitManualFunding() {
+  if (!requireLogin()) return;
+
+  const amount = Number(document.getElementById("manualFundingAmount")?.value);
+  const reference = String(document.getElementById("manualTransferReference")?.value || "").trim();
+
+  if (!Number.isFinite(amount) || amount <= 0) {
+    alert("Enter a valid transferred amount.");
+    document.getElementById("manualFundingAmount")?.focus();
+    return;
+  }
+
+  const normalizedReference = reference || `MANUAL-${Date.now()}-${Math.floor(Math.random() * 10000)}`;
+  const processedKey = `fintechapp_wallet_processed_${normalizedReference}`;
+
+  if (localStorage.getItem(processedKey)) {
+    alert("This manual transfer has already been credited.");
+    closeManualFundingModal();
+    return;
+  }
+
+  const currentBalance = loadState();
+  const newBalance = currentBalance + amount;
+  const requestId = normalizedReference;
+
+  saveBalance(newBalance);
+  updateBalanceDisplay(newBalance);
+
+  const history = loadHistory();
+  history.unshift({
+    id: requestId,
+    type: "Manual Wallet Funding",
+    amount: amount.toFixed(2),
+    date: new Date().toLocaleString(),
+    balanceAfter: newBalance.toFixed(2),
+    status: "SUCCESS",
+    reference: normalizedReference
+  });
+
+  saveHistory(history);
+  renderTransactionHistory(history);
+  localStorage.setItem(processedKey, "true");
+
+  try {
+    pushNotification(`Manual funding of ${formatCurrency(amount)} was credited successfully.`, "success");
+  } catch (_) {}
+
+  closeManualFundingModal();
+  alert(`Wallet funded successfully. ${formatCurrency(amount)} added. Reference: ${requestId}`);
 }
