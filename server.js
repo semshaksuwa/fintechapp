@@ -1,10 +1,12 @@
 require("dotenv").config({ path: ".env" });
-require("dotenv").config({ path: "env.save", override: false });
 
 const path = require("path");
 const express = require("express");
 const axios = require("axios");
 const cors = require("cors");
+const fs = require("fs");
+const crypto = require("crypto");
+const admin = require("firebase-admin");
 
 const app = express();
 
@@ -31,22 +33,30 @@ let tokenExpiresAt = 0;
 
 const FLW_SECRET_KEY = process.env.FLW_SECRET_KEY;
 
+const WALLET_STORE_FILE = path.join(__dirname, "data", "wallet-store.json");
 
-// ==========================================
-// HOME TEST
-// ==========================================
+function ensureWalletStore() {
+    fs.mkdirSync(path.dirname(WALLET_STORE_FILE), { recursive: true });
+    if (!fs.existsSync(WALLET_STORE_FILE)) {
+        fs.writeFileSync(WALLET_STORE_FILE, JSON.stringify({ users: {}, payments: {} }, null, 2));
+    }
+}
 
-app.get("/", (req, res) => {
-    res.json({
-        success: true,
-        message: "SUWA DATA backend is running"
-    });
-});
+function readWalletStore() {
+    ensureWalletStore();
+    try {
+        return JSON.parse(fs.readFileSync(WALLET_STORE_FILE, "utf8"));
+    } catch (_) {
+        return { users: {}, payments: {} };
+    }
+}
 
-
-// ==========================================
-// GET FLUTTERWAVE ACCESS TOKEN
-// ==========================================
+function writeWalletStore(store) {
+    ensureWalletStore();
+    const tempFile = `${WALLET_STORE_FILE}.tmp`;
+    fs.writeFileSync(tempFile, JSON.stringify(store, null, 2));
+    fs.renameSync(tempFile, WALLET_STORE_FILE);
+}
 
 async function getFlutterwaveToken() {
 
@@ -96,7 +106,19 @@ async function getFlutterwaveToken() {
 
 
 // ==========================================
-// FLUTTERWAVE TEST
+// HOME TEST
+// ==========================================
+
+app.get("/", (req, res) => {
+    res.json({
+        success: true,
+        message: "SUWA DATA backend is running"
+    });
+});
+
+
+// ==========================================
+// GET FLUTTERWAVE ACCESS TOKEN
 // ==========================================
 
 app.get(
@@ -135,12 +157,44 @@ app.get(
     }
 );
 
+// ==========================================
+// SERVER-SIDE WALLET STATE
+// ==========================================
+
+app.get("/api/wallet/balance", requireFirebaseUser, async (req, res) => {
+    try {
+        const wallet = await getFirebaseWallet(req.firebaseUser.uid);
+        res.json({ success: true, balance: wallet.balance, history: wallet.history });
+    } catch (error) {
+        res.status(500).json({ success: false, message: "Unable to load wallet balance." });
+    }
+});
+
+app.post("/api/wallet/debit", requireFirebaseUser, async (req, res) => {
+    const amount = Number(req.body?.amount);
+    const type = String(req.body?.type || "Purchase").trim();
+    const reference = String(req.body?.reference || `PURCHASE-${Date.now()}`).trim();
+
+    if (!Number.isFinite(amount) || amount <= 0) {
+        return res.status(400).json({ success: false, message: "Enter a valid purchase amount." });
+    }
+
+    try {
+        const result = await debitFirebaseWallet(req.firebaseUser.uid, amount, type, reference);
+        res.json({ success: true, balance: result.balance, reference });
+    } catch (error) {
+        if (error.code === "INSUFFICIENT_BALANCE") {
+            return res.status(400).json({ success: false, message: "Insufficient wallet balance." });
+        }
+        res.status(500).json({ success: false, message: "Unable to debit wallet." });
+    }
+});
 
 // ==========================================
 // FLUTTERWAVE WALLET TOP-UP INITIATION
 // ==========================================
 
-app.post("/api/wallet/initialize", async (req, res) => {
+app.post("/api/wallet/initialize", requireFirebaseUser, async (req, res) => {
 
     try {
 
@@ -152,27 +206,33 @@ app.post("/api/wallet/initialize", async (req, res) => {
             redirectUrl
         } = req.body || {};
 
-        if (!amount || Number(amount) <= 0) {
-            return res.status(400).json({
-                success: false,
-                message: "Please enter a valid amount."
-            });
-        }
-
-        const userEmail = String(email || "").trim();
-        const userPhone = String(phone || "").trim();
-        const userName = String(fullName || "").trim() || "SUWA DATA User";
-
-        if (!userEmail || !userPhone) {
-            return res.status(400).json({
-                success: false,
-                message: "Email and phone are required for wallet funding."
-            });
-        }
-
         const normalizedAmount = Number(amount);
-        const paymentUrl = redirectUrl || "http://localhost:5000/api/flutterwave/callback";
-        const txRef = `SUWA-WALLET-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+        if (!Number.isFinite(normalizedAmount) || normalizedAmount < 100) {
+            return res.status(400).json({ success: false, message: "Minimum wallet funding amount is ₦100." });
+        }
+
+        const userEmail = req.firebaseUser.email || String(email || "").trim();
+        const userPhone = String(phone || "").trim();
+        const userName = String(fullName || "").trim() || req.firebaseUser.name || "SUWA DATA User";
+
+        if (!userEmail) {
+            return res.status(400).json({ success: false, message: "Your account has no verified email address." });
+        }
+
+        const paymentUrl = redirectUrl || `${req.protocol}://${req.get("host")}/api/flutterwave/callback`;
+        const txRef = `SUWA-WALLET-${req.firebaseUser.uid.slice(0, 8)}-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+
+        const store = readWalletStore();
+        store.payments[txRef] = {
+            uid: req.firebaseUser.uid,
+            email: userEmail,
+            amount: normalizedAmount,
+            currency: "NGN",
+            status: "pending",
+            credited: false,
+            createdAt: new Date().toISOString()
+        };
+        writeWalletStore(store);
 
         if (!FLW_SECRET_KEY) {
             return res.status(500).json({
@@ -377,52 +437,91 @@ app.post("/api/wallet/card-charge/validate", async (req, res) => {
 app.get("/api/flutterwave/callback", async (req, res) => {
     const status = String(req.query.status || "unknown").toLowerCase();
     const txRef = String(req.query.tx_ref || "");
-
     let verifiedStatus = "failed";
-    let verifiedAmount = "";
 
     try {
         const transactionId = req.query.transaction_id;
+        const store = readWalletStore();
+        const payment = store.payments[txRef];
 
-        if (transactionId && FLW_SECRET_KEY) {
-            const verifyResponse = await axios.get(
-                `https://api.flutterwave.com/v3/transactions/${transactionId}/verify`,
-                {
-                    headers: {
-                        Authorization: `Bearer ${FLW_SECRET_KEY}`
-                    }
-                }
+        if (!transactionId || !FLW_SECRET_KEY || !payment) {
+            throw new Error("Missing transaction verification data.");
+        }
+
+        const verifyResponse = await axios.get(
+            `https://api.flutterwave.com/v3/transactions/${transactionId}/verify`,
+            { headers: { Authorization: `Bearer ${FLW_SECRET_KEY}` } }
+        );
+        const transaction = verifyResponse.data?.data;
+
+        if (
+            transaction?.status === "successful" &&
+            transaction.tx_ref === txRef &&
+            String(transaction.currency || "NGN").toUpperCase() === "NGN" &&
+            Number(transaction.amount) === Number(payment.amount)
+        ) {
+            const result = creditVerifiedWallet(
+                payment.uid,
+                transaction.amount,
+                txRef,
+                String(transaction.id || transactionId)
             );
-
-            const transaction = verifyResponse.data?.data;
-
-            if (
-                transaction &&
-                transaction.status === "successful" &&
-                transaction.tx_ref === txRef
-            ) {
-                verifiedStatus = "successful";
-                verifiedAmount = String(transaction.amount || "");
-            }
-        } else if (status === "successful") {
-            // Verification requires the transaction ID; do not credit without it.
-            verifiedStatus = "failed";
+            verifiedStatus = result.success ? "successful" : "failed";
         }
     } catch (error) {
         console.error("Flutterwave verification error:", error.response?.data || error.message);
         verifiedStatus = "failed";
     }
 
-    const params = new URLSearchParams({
-        wallet_status: verifiedStatus,
-        tx_ref: txRef
-    });
+    const params = new URLSearchParams({ wallet_status: verifiedStatus, tx_ref: txRef });
+    res.redirect(`/index.html?${params.toString()}`);
+});
 
-    if (verifiedAmount) {
-        params.set("amount", verifiedAmount);
+app.post("/api/flutterwave/webhook", express.raw({ type: "application/json" }), async (req, res) => {
+    const secretHash = process.env.FLW_SECRET_HASH;
+    const providedHash = String(req.headers["verif-hash"] || "");
+
+    if (!secretHash || !providedHash || !crypto.timingSafeEqual(Buffer.from(providedHash), Buffer.from(secretHash))) {
+        return res.status(401).json({ success: false, message: "Invalid webhook signature." });
     }
 
-    res.redirect(`/index.html?${params.toString()}`);
+    let event;
+    try {
+        event = JSON.parse(req.body.toString("utf8"));
+    } catch (_) {
+        return res.status(400).json({ success: false, message: "Invalid JSON payload." });
+    }
+
+    const transaction = event?.data;
+    const txRef = String(transaction?.tx_ref || "");
+
+    if (transaction?.status === "successful" && txRef) {
+        const store = readWalletStore();
+        const payment = store.payments[txRef];
+
+        if (payment && !payment.credited && FLW_SECRET_KEY) {
+            try {
+                const verifyResponse = await axios.get(
+                    `https://api.flutterwave.com/v3/transactions/${transaction.id}/verify`,
+                    { headers: { Authorization: `Bearer ${FLW_SECRET_KEY}` } }
+                );
+                const verified = verifyResponse.data?.data;
+
+                if (
+                    verified?.status === "successful" &&
+                    verified.tx_ref === txRef &&
+                    String(verified.currency || "NGN").toUpperCase() === "NGN" &&
+                    Number(verified.amount) === Number(payment.amount)
+                ) {
+                    creditVerifiedWallet(payment.uid, verified.amount, txRef, String(verified.id || transaction.id));
+                }
+            } catch (error) {
+                console.error("Flutterwave webhook verification error:", error.response?.data || error.message);
+            }
+        }
+    }
+
+    res.json({ received: true });
 });
 
 // ==========================================
@@ -441,126 +540,80 @@ app.listen(PORT, () => {
 // BUY AIRTIME
 // ==========================================
 
-app.post("/api/airtime/purchase", async (req, res) => {
-
+app.post("/api/airtime/purchase", requireFirebaseUser, async (req, res) => {
     try {
+        const phone = String(req.body?.phone || "").trim();
+        const airtimeAmount = Number(req.body?.amount);
+        const network = String(req.body?.network || "").trim().toUpperCase();
 
-        const {
-            phone,
-            amount,
-            network
-        } = req.body;
-
-        // Validate phone
-        if (!phone) {
-            return res.status(400).json({
-                success: false,
-                message: "Phone number is required"
-            });
+        if (!/^0[7-9][0-1]\d{8}$/.test(phone)) {
+            return res.status(400).json({ success: false, message: "Enter a valid Nigerian phone number." });
+        }
+        if (!["MTN", "AIRTEL", "GLO", "9MOBILE"].includes(network)) {
+            return res.status(400).json({ success: false, message: "Select a valid network." });
+        }
+        if (!Number.isFinite(airtimeAmount) || airtimeAmount < 50) {
+            return res.status(400).json({ success: false, message: "Minimum airtime amount is ₦50." });
         }
 
-        // Validate amount
-        const airtimeAmount = Number(amount);
+        const customerPhone = "+234" + phone.substring(1);
+        const reference = `SUWA-AIRTIME-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
-        if (
-            !Number.isFinite(airtimeAmount) ||
-            airtimeAmount <= 0
-        ) {
-            return res.status(400).json({
-                success: false,
-                message: "Enter a valid airtime amount"
-            });
-        }
-
-        // Convert Nigerian number to international format
-        let customerPhone = phone.trim();
-
-        if (customerPhone.startsWith("0")) {
-            customerPhone = "+234" + customerPhone.substring(1);
-        }
-
-        if (!customerPhone.startsWith("+234")) {
-            return res.status(400).json({
-                success: false,
-                message: "Enter a valid Nigerian phone number"
-            });
-        }
-
-        // Generate unique transaction reference
-        const reference =
-            "SUWA-AIRTIME-" +
-            Date.now() +
-            "-" +
-            Math.floor(Math.random() * 100000);
-
-        /*
-         * Flutterwave currently documents Nigerian
-         * airtime under bill payments.
-         *
-         * BIL099 / AT099 is the documented airtime
-         * biller/item combination.
-         */
-
-        const billerCode = "BIL099";
-        const itemCode = "AT099";
-
-        const token = await getFlutterwaveToken();
-
-        const response = await axios.post(
-            `https://api.flutterwave.com/v3/billers/${billerCode}/items/${itemCode}/payment`,
-            {
-                country: "NG",
-                customer_id: customerPhone,
-                amount: airtimeAmount,
-                reference: reference
-            },
-            {
-                headers: {
-                    Authorization: `Bearer ${token}`,
-                    "Content-Type": "application/json",
-                    Accept: "application/json"
-                }
+        let debit;
+        try {
+            debit = await debitFirebaseWallet(
+                req.firebaseUser.uid,
+                airtimeAmount,
+                `${network} Airtime Purchase`,
+                reference,
+                { phone: customerPhone, network }
+            );
+        } catch (error) {
+            if (error.code === "INSUFFICIENT_BALANCE") {
+                return res.status(400).json({ success: false, message: "Insufficient wallet balance." });
             }
-        );
+            throw error;
+        }
 
-        console.log(
-            "Airtime response:",
-            response.data
-        );
+        if (debit.duplicate) {
+            return res.json({ success: true, duplicate: true, reference, balance: debit.balance });
+        }
 
-        return res.json({
-            success: true,
-            message: "Airtime purchase request successful",
-            reference: reference,
-            network: network || "AIRTIME",
-            phone: customerPhone,
-            amount: airtimeAmount,
-            flutterwave: response.data
-        });
+        try {
+            if (!FLW_SECRET_KEY) throw new Error("Flutterwave secret key is missing");
+            const token = await getFlutterwaveToken();
+            const response = await axios.post(
+                `https://api.flutterwave.com/v3/billers/BIL099/items/AT099/payment`,
+                { country: "NG", customer_id: customerPhone, amount: airtimeAmount, reference },
+                { headers: { Authorization: `Bearer ${token || FLW_SECRET_KEY}`, "Content-Type": "application/json", Accept: "application/json" }, timeout: 15000 }
+            );
 
+            return res.json({
+                success: true,
+                message: "Airtime purchase successful.",
+                reference,
+                network,
+                phone: customerPhone,
+                amount: airtimeAmount,
+                balance: debit.balance,
+                provider: response.data
+            });
+        } catch (providerError) {
+            await creditFirebaseWallet(req.firebaseUser.uid, airtimeAmount, "Airtime Purchase Refund", `${reference}-REFUND`, {
+                reason: "Provider dispatch failed",
+                network,
+                phone: customerPhone
+            });
+            throw providerError;
+        }
     } catch (error) {
-
-        console.error(
-            "Airtime purchase error:",
-            error.response?.data ||
-            error.message
-        );
-
-        return res.status(500).json({
-
+        console.error("Airtime purchase error:", error.response?.data || error.message);
+        return res.status(502).json({
             success: false,
-
-            message:
-                "Airtime purchase failed",
-
-            error:
-                error.response?.data ||
-                error.message
-
+            message: "Airtime purchase failed. Any wallet debit has been refunded.",
+            error: error.response?.data || error.message
         });
-
     }
-
 });
 
 // ==========================================
@@ -769,7 +822,7 @@ app.get("/api/data/plans", async (req, res) => {
     }
 });
 
-app.post("/api/data/purchase", async (req, res) => {
+app.post("/api/data/purchase", requireFirebaseUser, async (req, res) => {
     try {
         if (!MELE_DATA_API_KEY) {
             return res.status(500).json({ success: false, message: "MELE DATA API key is missing." });
@@ -793,49 +846,71 @@ app.post("/api/data/purchase", async (req, res) => {
         );
 
         if (!selectedPlan) {
-            return res.status(400).json({
-                success: false,
-                message: "The selected data plan is unavailable. Refresh and choose another plan."
-            });
+            return res.status(400).json({ success: false, message: "The selected data plan is unavailable. Refresh and choose another plan." });
         }
 
         const providerPrice = Number(selectedPlan.price);
         const customerPrice = providerPrice + 60;
+        const reference = `SUWA-DATA-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
 
-        const reference = `SUWA-DATA-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
-
-        const response = await axios.post(
-            `${MELE_DATA_BASE_URL}/data`,
-            {
-                network,
-                phone,
-                plan,
-                "request-id": reference
-            },
-            {
-                headers: {
-                    Authorization: `Token ${MELE_DATA_API_KEY}`,
-                    "X-API-Key": MELE_DATA_API_KEY,
-                    "Content-Type": "application/json",
-                    Accept: "application/json"
-                },
-                timeout: 15000
+        let debit;
+        try {
+            debit = await debitFirebaseWallet(
+                req.firebaseUser.uid,
+                customerPrice,
+                `${network} Data Purchase`,
+                reference,
+                { phone, network, plan, planName: selectedPlan.plan_name || selectedPlan.data_size || "Data bundle" }
+            );
+        } catch (error) {
+            if (error.code === "INSUFFICIENT_BALANCE") {
+                return res.status(400).json({ success: false, message: "Insufficient wallet balance." });
             }
-        );
+            throw error;
+        }
 
-        return res.json({
-            success: true,
-            message: "Data purchase dispatched successfully.",
-            reference,
-            providerPrice,
-            customerPrice,
-            data: response.data
-        });
+        if (debit.duplicate) {
+            return res.json({ success: true, duplicate: true, reference, balance: debit.balance });
+        }
+
+        try {
+            const response = await axios.post(
+                `${MELE_DATA_BASE_URL}/data`,
+                { network, phone, plan, "request-id": reference },
+                {
+                    headers: {
+                        Authorization: `Token ${MELE_DATA_API_KEY}`,
+                        "X-API-Key": MELE_DATA_API_KEY,
+                        "Content-Type": "application/json",
+                        Accept: "application/json"
+                    },
+                    timeout: 15000
+                }
+            );
+
+            return res.json({
+                success: true,
+                message: "Data purchase dispatched successfully.",
+                reference,
+                providerPrice,
+                customerPrice,
+                balance: debit.balance,
+                data: response.data
+            });
+        } catch (providerError) {
+            await creditFirebaseWallet(req.firebaseUser.uid, customerPrice, "Data Purchase Refund", `${reference}-REFUND`, {
+                originalReference: reference,
+                reason: "Provider dispatch failed",
+                network,
+                phone
+            });
+            throw providerError;
+        }
     } catch (error) {
         console.error("MELE DATA purchase error:", error.response?.data || error.message);
-        return res.status(500).json({
+        return res.status(502).json({
             success: false,
-            message: "Unable to purchase data bundle.",
+            message: "Unable to purchase data bundle. Any wallet debit has been refunded.",
             error: error.response?.data || error.message
         });
     }
@@ -878,3 +953,263 @@ app.post("/api/data/purchase/fallback", (req, res) => {
         }
     });
 });
+
+// ==========================================
+// WALLET BALANCE
+// ==========================================
+
+app.get("/api/wallet/balance", requireFirebaseUser, (req, res) => {
+    const store = readWalletStore();
+    const wallet = getServerWallet(store, req.firebaseUser.uid);
+    writeWalletStore(store);
+
+    res.json({
+        success: true,
+        balance: Number(wallet.balance || 0),
+        history: wallet.history || []
+    });
+});
+
+// ==========================================
+// WALLET TOP-UP (SERVER-SIDE)
+// ==========================================
+
+app.post("/api/wallet/topup", requireFirebaseUser, async (req, res) => {
+    try {
+        const {
+            amount,
+            paymentType,
+            cardNumber,
+            cvv,
+            expiryMonth,
+            expiryYear,
+            pin
+        } = req.body;
+
+        const uid = req.firebaseUser.uid;
+
+        // Validate amount
+        const topUpAmount = Number(amount);
+        if (!Number.isFinite(topUpAmount) || topUpAmount <= 0) {
+            return res.status(400).json({ success: false, message: "Enter a valid top-up amount." });
+        }
+
+        const txRef = `SUWA-TOPUP-${Date.now()}-${Math.floor(Math.random() * 100000)}`;
+
+        if (paymentType === "card") {
+            // Card payment processing
+            const normalizedCardNumber = String(cardNumber || "").replace(/\D/g, "");
+            const normalizedCvv = String(cvv || "").replace(/\D/g, "");
+
+            if (!normalizedCardNumber || !normalizedCvv || !expiryMonth || !expiryYear) {
+                return res.status(400).json({ success: false, message: "Complete all card details." });
+            }
+
+            const payload = {
+                amount: topUpAmount,
+                currency: "NGN",
+                card_number: normalizedCardNumber,
+                cvv: normalizedCvv,
+                expiry_month: Number(expiryMonth),
+                expiry_year: Number(expiryYear),
+                email: req.firebaseUser.email,
+                tx_ref: txRef,
+                fullname: req.firebaseUser.name,
+                phone_number: req.firebaseUser.phone
+            };
+
+            if (pin) payload.authorization = { mode: "pin", pin: String(pin) };
+
+            const response = await axios.post(`${FLW_CHARGE_URL}?type=card`, payload, {
+                headers: {
+                    Authorization: `Bearer ${FLW_SECRET_KEY}`,
+                    "Content-Type": "application/json",
+                    Accept: "application/json"
+                }
+            });
+
+            const charge = response.data?.data;
+            const authorization = response.data?.meta?.authorization;
+
+            if (charge?.status === "successful") {
+                const verifyResponse = await axios.get(
+                    `https://api.flutterwave.com/v3/transactions/${charge.id}/verify`,
+                    { headers: { Authorization: `Bearer ${FLW_SECRET_KEY}` } }
+                );
+                const transaction = verifyResponse.data?.data;
+
+                if (transaction?.status === "successful" && transaction?.tx_ref === txRef) {
+                    const creditResponse = creditVerifiedWallet(uid, topUpAmount, txRef, transaction.id, "Card Top-up");
+                    return res.json({ success: true, status: "successful", balance: creditResponse.balance });
+                }
+            }
+
+            if (charge?.status === "pending" && authorization?.mode === "otp") {
+                return res.json({
+                    success: true,
+                    status: "otp_required",
+                    message: "A one-time password is required.",
+                    flw_ref: charge.flw_ref,
+                    tx_ref: txRef,
+                    processor_response: charge.processor_response
+                });
+            }
+
+            return res.json({
+                success: false,
+                status: charge?.status || "failed",
+                message: charge?.processor_response || "The card charge could not be completed.",
+                tx_ref: txRef
+            });
+        } else {
+            return res.status(400).json({ success: false, message: "Invalid payment type." });
+        }
+    } catch (error) {
+        console.error("Wallet top-up error:", error.response?.data || error.message);
+        return res.status(500).json({
+            success: false,
+            message: "Unable to process wallet top-up.",
+            error: error.response?.data || error.message
+        });
+    }
+});
+
+let firestore = null;
+try {
+    const credentialPath = process.env.SERVICE_ACCOUNT_PATH || process.env.GOOGLE_APPLICATION_CREDENTIALS;
+    if (credentialPath && fs.existsSync(credentialPath)) {
+        admin.initializeApp({ credential: admin.credential.cert(require(path.resolve(credentialPath))) });
+    } else if (process.env.FIREBASE_PROJECT_ID && process.env.FIREBASE_CLIENT_EMAIL && process.env.FIREBASE_PRIVATE_KEY) {
+        admin.initializeApp({
+            credential: admin.credential.cert({
+                projectId: process.env.FIREBASE_PROJECT_ID,
+                clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+                privateKey: process.env.FIREBASE_PRIVATE_KEY.replace(/\\n/g, "\n")
+            })
+        });
+    } else {
+        admin.initializeApp({ credential: admin.credential.applicationDefault() });
+    }
+    firestore = admin.firestore();
+} catch (error) {
+    console.warn("Firebase Admin is not configured:", error.message);
+}
+
+async function requireFirebaseUser(req, res, next) {
+    const authorization = String(req.headers.authorization || "");
+    const match = authorization.match(/^Bearer\s+(.+)$/i);
+
+    if (!firestore) {
+        return res.status(503).json({ success: false, message: "Firebase server authentication is not configured." });
+    }
+    if (!match) {
+        return res.status(401).json({ success: false, message: "Sign in to continue." });
+    }
+
+    try {
+        req.firebaseUser = await admin.auth().verifyIdToken(match[1]);
+        next();
+    } catch (_) {
+        return res.status(401).json({ success: false, message: "Your session is invalid or has expired." });
+    }
+}
+
+function getServerWallet(store, uid) {
+    const normalizedUid = String(uid || "");
+    if (!normalizedUid) throw new Error("Missing user ID.");
+    if (!store.users) store.users = {};
+    if (!store.users[normalizedUid]) {
+        store.users[normalizedUid] = { balance: 0, history: [] };
+    }
+    if (!Array.isArray(store.users[normalizedUid].history)) store.users[normalizedUid].history = [];
+    return store.users[normalizedUid];
+}
+
+async function getFirebaseWallet(uid) {
+    if (!firestore) throw new Error("Firebase is not configured.");
+    const walletRef = firestore.collection("wallets").doc(uid);
+    const snapshot = await walletRef.get();
+    if (!snapshot.exists) {
+        await walletRef.set({ balance: 0, history: [], updatedAt: admin.firestore.FieldValue.serverTimestamp() }, { merge: true });
+        return { balance: 0, history: [] };
+    }
+    const data = snapshot.data() || {};
+    return { balance: Number(data.balance || 0), history: Array.isArray(data.history) ? data.history : [] };
+}
+
+async function debitFirebaseWallet(uid, amount, type, reference, metadata = {}) {
+    if (!firestore) throw new Error("Firebase is not configured.");
+    const walletRef = firestore.collection("wallets").doc(uid);
+
+    return firestore.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(walletRef);
+        const wallet = snapshot.exists ? (snapshot.data() || {}) : { balance: 0, history: [] };
+        const currentBalance = Number(wallet.balance || 0);
+
+        if (currentBalance < amount) {
+            const error = new Error("Insufficient wallet balance.");
+            error.code = "INSUFFICIENT_BALANCE";
+            throw error;
+        }
+
+        const history = Array.isArray(wallet.history) ? wallet.history : [];
+        if (history.some((item) => item.id === reference)) {
+            return { balance: currentBalance, duplicate: true };
+        }
+
+        const newBalance = Number((currentBalance - amount).toFixed(2));
+        const entry = {
+            id: reference,
+            type,
+            amount: amount.toFixed(2),
+            date: new Date().toISOString(),
+            balanceAfter: newBalance.toFixed(2),
+            status: "SUCCESS",
+            ...metadata
+        };
+        transaction.set(walletRef, {
+            balance: newBalance,
+            history: [entry, ...history].slice(0, 100),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        return { balance: newBalance, duplicate: false };
+    });
+}
+
+async function creditFirebaseWallet(uid, amount, type, reference, metadata = {}) {
+    if (!firestore) throw new Error("Firebase is not configured.");
+    const walletRef = firestore.collection("wallets").doc(uid);
+
+    return firestore.runTransaction(async (transaction) => {
+        const snapshot = await transaction.get(walletRef);
+        const wallet = snapshot.exists ? (snapshot.data() || {}) : { balance: 0, history: [] };
+        const history = Array.isArray(wallet.history) ? wallet.history : [];
+
+        if (history.some((item) => item.id === reference)) {
+            return { balance: Number(wallet.balance || 0), duplicate: true };
+        }
+
+        const newBalance = Number((Number(wallet.balance || 0) + amount).toFixed(2));
+        const entry = {
+            id: reference,
+            type,
+            amount: amount.toFixed(2),
+            date: new Date().toISOString(),
+            balanceAfter: newBalance.toFixed(2),
+            status: "SUCCESS",
+            ...metadata
+        };
+        transaction.set(walletRef, {
+            balance: newBalance,
+            history: [entry, ...history].slice(0, 100),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp()
+        }, { merge: true });
+
+        return { balance: newBalance, duplicate: false };
+    });
+}
+
+function creditVerifiedWallet(uid, amount, txRef, transactionId, type = "Wallet Top-up") {
+    return creditFirebaseWallet(uid, Number(amount), type, txRef, { transactionId: String(transactionId || "") });
+}

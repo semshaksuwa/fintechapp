@@ -181,6 +181,11 @@
     } from
     "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 
+    import {
+      getAuth
+    } from
+    "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
 
     const firebaseConfig = {
 
@@ -205,7 +210,8 @@
     };
 
 
-    initializeApp(firebaseConfig);
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
 
 
     /* ===============================
@@ -344,23 +350,34 @@
         return;
       }
 
-      const balanceKey = `fintechapp_balance_${getAccountKey()}`;
-      const historyKey = `fintechapp_history_${getAccountKey()}`;
-      const currentBalance = Number(localStorage.getItem(balanceKey) || 0);
-
-      if (!Number.isFinite(currentBalance) || currentBalance < customerPrice) {
-        message.textContent = `Insufficient wallet balance. You need ${formatNaira(customerPrice)}.`;
-        return;
-      }
-
       const button = document.querySelector(".balance-actions .btn.primary");
       button.disabled = true;
       button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
 
       try {
+        if (!auth.currentUser) {
+          message.textContent = "Please sign in to buy data.";
+          return;
+        }
+
+        const currentToken = await auth.currentUser.getIdToken();
+        const walletResponse = await fetch("/api/wallet/balance", {
+          headers: { Authorization: `Bearer ${currentToken}` }
+        });
+        const walletResult = await walletResponse.json();
+
+        if (!walletResponse.ok || !walletResult.success) {
+          throw new Error(walletResult.message || "Unable to verify wallet balance.");
+        }
+
+        localStorage.setItem(`fintechapp_balance_${getAccountKey()}`, Number(walletResult.balance).toFixed(2));
+
         const response = await fetch("/api/data/purchase", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${currentToken}`
+          },
           body: JSON.stringify({ phone, network, plan })
         });
 
@@ -373,8 +390,8 @@
         message.textContent = `${network} data plan purchased successfully for ${phone}.`;
 
         const balanceElement = document.getElementById("amount");
-        const currentBalance = Number(localStorage.getItem(`fintechapp_balance_${getAccountKey()}`) || 0);
         const authorityPrice = Number(result.customerPrice || customerPrice);
+        localStorage.setItem(balanceKey, (Number(result.balance) + authorityPrice).toFixed(2));
         const processedKey = `fintechapp_wallet_processed_${result.reference}`;
 
         if (!localStorage.getItem(processedKey)) {

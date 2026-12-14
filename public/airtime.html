@@ -269,6 +269,11 @@
     } from
     "https://www.gstatic.com/firebasejs/12.2.1/firebase-app.js";
 
+    import {
+      getAuth
+    } from
+    "https://www.gstatic.com/firebasejs/12.2.1/firebase-auth.js";
+
 
     const firebaseConfig = {
 
@@ -293,7 +298,8 @@
     };
 
 
-    initializeApp(firebaseConfig);
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
 
 
     /* ===============================
@@ -344,7 +350,7 @@
        BUY AIRTIME
     =============================== */
 
-    window.buyAirtime = function () {
+    window.buyAirtime = async function () {
 
       const network =
         document.getElementById(
@@ -370,6 +376,7 @@
 
 
       message.textContent = "";
+      message.style.color = "#b02a37";
 
 
       /* NETWORK */
@@ -387,7 +394,7 @@
       /* PHONE NUMBER */
 
       if (
-        !/^0\d{10}$/.test(phoneNumber)
+        !/^0[7-9][0-1]\d{8}$/.test(phoneNumber)
       ) {
 
         message.textContent =
@@ -413,27 +420,101 @@
       }
 
 
-      /* SUCCESS FOR NOW */
+      /* AUTH CHECK */
 
-      message.style.color =
-        "#1f3bb3";
+      if (!auth.currentUser) {
 
-      message.textContent =
-        `${network} airtime request for ${phoneNumber} — ₦${amount.toLocaleString(
-          "en-NG"
-        )} is ready to be processed.`;
+        message.textContent =
+          "Please sign in to buy airtime.";
 
-      console.log({
+        return;
 
-        service: "airtime",
+      }
 
-        network,
 
-        phoneNumber,
+      /* PROCESSING STATE */
 
-        amount
+      const button =
+        document.querySelector(
+          ".balance-actions .btn.primary"
+        );
 
-      });
+      button.disabled = true;
+
+      button.innerHTML =
+        '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+
+
+      try {
+
+        const token =
+          await auth.currentUser.getIdToken();
+
+
+        const response =
+          await fetch(
+            "/api/airtime/purchase",
+            {
+              method: "POST",
+
+              headers: {
+
+                "Content-Type":
+                  "application/json",
+
+                Authorization:
+                  `Bearer ${token}`
+
+              },
+
+              body: JSON.stringify({
+
+                network,
+
+                phone: phoneNumber,
+
+                amount
+
+              })
+
+            }
+          );
+
+
+        const result =
+          await response.json();
+
+
+        if (!response.ok || !result.success) {
+
+          throw new Error(
+            result.message || "Airtime purchase failed."
+          );
+
+        }
+
+
+        message.style.color =
+          "#198754";
+
+        message.textContent =
+          `${network} airtime purchase successful for ${phoneNumber} — ₦${amount.toLocaleString(
+            "en-NG"
+          )}.`;
+
+      } catch (error) {
+
+        message.textContent =
+          error.message || "Unable to purchase airtime.";
+
+      } finally {
+
+        button.disabled = false;
+
+        button.innerHTML =
+          '<i class="fa-solid fa-mobile-screen-button"></i> Buy Airtime';
+
+      }
 
     };
 

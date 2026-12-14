@@ -843,12 +843,15 @@ function openFundingModal() {
   const modal = document.getElementById("fundingModal");
   if (!modal) return;
 
-  document.getElementById("fundingAccountNumber").textContent = accountNumber;
-  document.getElementById("fundingAccountName").textContent = accountName;
-  document.getElementById("fundingAmount").value = "";
+  const accountNumberElement = document.getElementById("fundingAccountNumber");
+  const accountNameElement = document.getElementById("fundingAccountName");
+  if (accountNumberElement) accountNumberElement.textContent = accountNumber;
+  if (accountNameElement) accountNameElement.textContent = accountName;
+
   modal.classList.add("open");
   modal.setAttribute("aria-hidden", "false");
-  document.getElementById("fundingAmount").focus();
+
+  modal.querySelector(".funding-confirm")?.focus();
 }
 
 function closeFundingModal() {
@@ -1071,6 +1074,28 @@ window.submitManualFunding = submitManualFunding;
 window.addEventListener(
   "DOMContentLoaded",
   () => {
+    const page = window.location.pathname.split("/").pop() || "index.html";
+    const protectedPages = new Set([
+      "index.html",
+      "profile.html",
+      "transactions.html",
+      "airtime.html",
+      "data.html",
+      "electricity.html"
+    ]);
+    const authPages = new Set(["login.html", "signup.html"]);
+    const currentUser = getCurrentUser();
+
+    if (!currentUser && protectedPages.has(page)) {
+      window.location.replace("login.html");
+      return;
+    }
+
+    if (currentUser && authPages.has(page)) {
+      window.location.replace("index.html");
+      return;
+    }
+
     processWalletPaymentReturn();
     syncBalanceFromStorage();
     attachRealtimeBalanceSync();
@@ -1085,7 +1110,6 @@ window.addEventListener(
 
     // process any wallet payment callbacks
     try { processWalletPaymentReturn(); } catch (e) { console.warn('processWalletPaymentReturn failed', e); }
-
   }
 );
 

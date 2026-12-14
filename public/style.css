@@ -761,7 +761,7 @@ select.service-input {
 @media (max-width: 600px) {
   .recharge-services {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px 8px;
   }
 
@@ -770,23 +770,29 @@ select.service-input {
   }
 
   .more-services {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    align-items: start;
-    justify-content: stretch;
-    gap: 8px;
-    min-height: 118px;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    height: auto;
+    min-height: 200px;
+    overflow: visible;
+    align-content: start;
+    gap: 12px 6px;
     padding: 12px 8px;
   }
 
   .more-services .service-action {
     width: 100%;
-    min-width: 0;
-    max-width: none;
+    max-width: 100%;
+    min-width: 0 !important;
+    box-sizing: border-box;
   }
 
   .more-services .service-icon {
     width: 52px;
+    max-width: 52px;
     height: 52px;
   }
 }
@@ -1319,33 +1325,4 @@ button, input, select, textarea, a {
   background: #fff4f4;
   color: #b02a37;
   text-align: center;
-}
-
-@media (max-width: 480px) {
-  .data-purchase-details {
-    padding: 14px;
-  }
-
-  .network-tabs {
-    gap: 5px;
-  }
-
-  .network-tab {
-    padding-inline: 4px;
-    font-size: 12px;
-  }
-
-  .data-plan-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-
-  .data-plan-card {
-    min-height: 112px;
-    padding: 11px;
-  }
-
-  .plan-size {
-    font-size: 14px;
-  }
 }
