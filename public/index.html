@@ -96,20 +96,20 @@
           </div>
 
           <div class="card4 more-services">
-            <a class="service-action" href="#" title="Betting">
-              <span class="service-icon betting-icon"><i class="fa-solid fa-futbol"></i></span>
-              <span>Betting</span>
-            </a>
-
-            <a class="service-action" href="#" title="PayTV">
+            <button class="service-action" type="button" onclick="openPayTvModal()" title="PayTV">
               <span class="service-icon paytv-icon"><i class="fa-solid fa-tv"></i></span>
               <span>PayTV</span>
-            </a>
+            </button>
 
-            <a class="service-action" href="#" title="Education">
+            <button class="service-action" type="button" onclick="openBettingModal()" title="Betting">
+              <span class="service-icon betting-icon"><i class="fa-solid fa-futbol"></i></span>
+              <span>Betting</span>
+            </button>
+
+            <button class="service-action" type="button" onclick="openEducationModal()" title="Education">
               <span class="service-icon education-icon"><i class="fa-solid fa-graduation-cap"></i></span>
               <span>Education</span>
-            </a>
+            </button>
 
             <button class="service-action" type="button" onclick="openInvestmentModal()" title="Invest in SUWA DATA">
               <span class="service-icon investment-icon"><i class="fa-solid fa-chart-line"></i></span>
@@ -238,6 +238,93 @@
 
       <button type="button" class="funding-confirm" onclick="submitManualFunding()">Credit Wallet Now</button>
       <p class="funding-note">Both card and manual transfers credit the wallet immediately after submission.</p>
+    </div>
+  </div>
+
+  <!-- =========================================================
+       PAYTV, BETTING, AND EDUCATION
+       Prepared as UI-only flows until provider APIs are connected.
+  ========================================================== -->
+  <div class="funding-modal" id="payTvModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="payTvTitle">
+      <button type="button" class="funding-close" onclick="closePayTvModal()" aria-label="Close">×</button>
+      <div class="funding-icon paytv-modal-icon"><i class="fa-solid fa-tv"></i></div>
+      <p class="funding-eyebrow">PAYTV SUBSCRIPTION</p>
+      <h2 id="payTvTitle">Renew TV subscription</h2>
+      <p class="funding-description">Choose a provider and enter your smart card or IUC number.</p>
+
+      <label class="funding-label" for="payTvProvider">TV provider</label>
+      <select class="funding-input" id="payTvProvider">
+        <option value="">Select provider</option>
+        <option value="DSTV">DSTV</option>
+        <option value="GOTv">GOtv</option>
+        <option value="Startimes">StarTimes</option>
+        <option value="Showmax">Showmax</option>
+      </select>
+
+      <label class="funding-label" for="payTvCustomer">Smart card / IUC number</label>
+      <input class="funding-input" id="payTvCustomer" inputmode="numeric" placeholder="Enter customer number">
+
+      <label class="funding-label" for="payTvPlan">Subscription plan</label>
+      <select class="funding-input" id="payTvPlan">
+        <option value="">Plans will appear when provider API is ready</option>
+      </select>
+
+      <button type="button" class="funding-confirm" onclick="submitPayTvRequest()">Continue</button>
+      <p class="funding-note">Provider integration is coming soon.</p>
+    </div>
+  </div>
+
+  <div class="funding-modal" id="bettingModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="bettingTitle">
+      <button type="button" class="funding-close" onclick="closeBettingModal()" aria-label="Close">×</button>
+      <div class="funding-icon betting-modal-icon"><i class="fa-solid fa-futbol"></i></div>
+      <p class="funding-eyebrow">BETTING WALLET</p>
+      <h2 id="bettingTitle">Fund betting account</h2>
+      <p class="funding-description">Select a betting platform and enter your customer account details.</p>
+
+      <label class="funding-label" for="bettingProvider">Betting platform</label>
+      <select class="funding-input" id="bettingProvider">
+        <option value="">Select platform</option>
+        <option value="Bet9ja">Bet9ja</option>
+        <option value="SportyBet">SportyBet</option>
+        <option value="1xBet">1xBet</option>
+        <option value="BetKing">BetKing</option>
+      </select>
+
+      <label class="funding-label" for="bettingCustomer">Customer / betting ID</label>
+      <input class="funding-input" id="bettingCustomer" inputmode="numeric" placeholder="Enter betting ID">
+
+      <label class="funding-label" for="bettingAmount">Amount (NGN)</label>
+      <input class="funding-input" id="bettingAmount" type="number" min="100" step="100" placeholder="Enter amount">
+
+      <button type="button" class="funding-confirm" onclick="submitBettingRequest()">Continue</button>
+      <p class="funding-note">Betting integration is coming soon.</p>
+    </div>
+  </div>
+
+  <div class="funding-modal" id="educationModal" aria-hidden="true">
+    <div class="funding-modal-card" role="dialog" aria-modal="true" aria-labelledby="educationTitle">
+      <button type="button" class="funding-close" onclick="closeEducationModal()" aria-label="Close">×</button>
+      <div class="funding-icon education-modal-icon"><i class="fa-solid fa-graduation-cap"></i></div>
+      <p class="funding-eyebrow">EDUCATION PAYMENT</p>
+      <h2 id="educationTitle">Buy exam pin</h2>
+      <p class="funding-description">Choose an exam provider and enter the quantity you need.</p>
+
+      <label class="funding-label" for="educationProvider">Exam provider</label>
+      <select class="funding-input" id="educationProvider">
+        <option value="">Select exam</option>
+        <option value="WAEC">WAEC</option>
+        <option value="NECO">NECO</option>
+        <option value="NABTEB">NABTEB</option>
+        <option value="JAMB">JAMB</option>
+      </select>
+
+      <label class="funding-label" for="educationQuantity">Number of pins</label>
+      <input class="funding-input" id="educationQuantity" type="number" min="1" step="1" value="1">
+
+      <button type="button" class="funding-confirm" onclick="submitEducationRequest()">Continue</button>
+      <p class="funding-note">Education integration is coming soon.</p>
     </div>
   </div>
 </body>

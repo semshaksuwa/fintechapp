@@ -1065,6 +1065,15 @@ window.confirmInvestment = confirmInvestment;
 window.openManualFundingModal = openManualFundingModal;
 window.closeManualFundingModal = closeManualFundingModal;
 window.submitManualFunding = submitManualFunding;
+window.openPayTvModal = openPayTvModal;
+window.closePayTvModal = closePayTvModal;
+window.submitPayTvRequest = submitPayTvRequest;
+window.openBettingModal = openBettingModal;
+window.closeBettingModal = closeBettingModal;
+window.submitBettingRequest = submitBettingRequest;
+window.openEducationModal = openEducationModal;
+window.closeEducationModal = closeEducationModal;
+window.submitEducationRequest = submitEducationRequest;
 
 
 /* =========================================================
@@ -1554,4 +1563,63 @@ function submitManualFunding() {
 
   closeManualFundingModal();
   alert(`Wallet funded successfully. ${formatCurrency(amount)} added. Reference: ${requestId}`);
+}
+
+
+/* =========================================================
+   PAYTV, BETTING, AND EDUCATION PLACEHOLDERS
+   Validates the UI now and shows users that provider APIs are pending.
+========================================================= */
+
+function openServiceModal(modalId) {
+  if (!requireLogin()) return;
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.add("open");
+  modal.setAttribute("aria-hidden", "false");
+}
+
+function closeServiceModal(modalId) {
+  const modal = document.getElementById(modalId);
+  if (!modal) return;
+  modal.classList.remove("open");
+  modal.setAttribute("aria-hidden", "true");
+}
+
+function openPayTvModal() { openServiceModal("payTvModal"); }
+function closePayTvModal() { closeServiceModal("payTvModal"); }
+function openBettingModal() { openServiceModal("bettingModal"); }
+function closeBettingModal() { closeServiceModal("bettingModal"); }
+function openEducationModal() { openServiceModal("educationModal"); }
+function closeEducationModal() { closeServiceModal("educationModal"); }
+
+function submitPayTvRequest() {
+  const provider = document.getElementById("payTvProvider")?.value;
+  const customer = document.getElementById("payTvCustomer")?.value.trim();
+  if (!provider || !customer) {
+    alert("Please select a provider and enter your customer number.");
+    return;
+  }
+  alert(`${provider} integration is coming soon. Your details have not been submitted.`);
+}
+
+function submitBettingRequest() {
+  const provider = document.getElementById("bettingProvider")?.value;
+  const customer = document.getElementById("bettingCustomer")?.value.trim();
+  const amount = Number(document.getElementById("bettingAmount")?.value);
+  if (!provider || !customer || !Number.isFinite(amount) || amount < 100) {
+    alert("Please complete all betting wallet details with a minimum amount of ₦100.");
+    return;
+  }
+  alert(`${provider} integration is coming soon. No wallet debit was made.`);
+}
+
+function submitEducationRequest() {
+  const provider = document.getElementById("educationProvider")?.value;
+  const quantity = Number(document.getElementById("educationQuantity")?.value);
+  if (!provider || !Number.isInteger(quantity) || quantity < 1) {
+    alert("Please select an exam provider and enter a valid quantity.");
+    return;
+  }
+  alert(`${provider} integration is coming soon. No wallet debit was made.`);
 }

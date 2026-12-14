@@ -136,5 +136,3 @@ function logout() {
     "login.html";
 }
 
-
-window.logout = logout;
